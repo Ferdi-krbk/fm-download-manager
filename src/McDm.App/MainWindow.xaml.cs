@@ -326,10 +326,17 @@ public partial class MainWindow : Window
 
     private void UpdateTotalSpeed()
     {
-        double totalSpeed = _manager.Items.Where(i => i.Status == DownloadStatus.Downloading).Sum(i => i.Speed);
-        int active = _manager.Items.Count(i => i.Status == DownloadStatus.Downloading);
-        int queued = _manager.Items.Count(i => i.Status == DownloadStatus.Queued);
-        int done = _manager.Items.Count(i => i.Status == DownloadStatus.Completed);
+        double totalSpeed = 0;
+        int active = 0, queued = 0, done = 0;
+        foreach (var item in _manager.Items)
+        {
+            switch (item.Status)
+            {
+                case DownloadStatus.Downloading: active++; totalSpeed += item.Speed; break;
+                case DownloadStatus.Queued: queued++; break;
+                case DownloadStatus.Completed: done++; break;
+            }
+        }
 
         TotalSpeedText.Text = active > 0 ? $"{BytesConverter.Format(totalSpeed)}/s" : "0 B/s";
         SidebarSpeedGraph.PushSample(totalSpeed);

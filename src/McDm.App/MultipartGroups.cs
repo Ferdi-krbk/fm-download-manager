@@ -18,12 +18,24 @@ public sealed class MultipartGroups : IValueConverter
     private HashSet<string> _numberedKeys = new(StringComparer.Ordinal);
     private Dictionary<string, string?> _membership = new();
 
+    // Describe/BaseArchive are regex-heavy; results only change when the name or folder changes.
+    private sealed record Parsed(string? FileName, string? Directory, MultipartIdentity? Numbered, MultipartIdentity? Archive);
+    private readonly Dictionary<string, Parsed> _parsed = new(StringComparer.Ordinal);
+
+    private Parsed Parse(DownloadItem item)
+    {
+        if (_parsed.TryGetValue(item.Id, out var cached)
+            && cached.FileName == item.FileName && cached.Directory == item.Directory) return cached;
+        var numbered = MultipartFiles.Describe(item.FileName, item.Directory);
+        var archive = numbered == null ? MultipartFiles.BaseArchive(item.FileName, item.Directory) : null;
+        return _parsed[item.Id] = new Parsed(item.FileName, item.Directory, numbered, archive);
+    }
+
     private MultipartIdentity? Identity(DownloadItem item)
     {
-        var numbered = MultipartFiles.Describe(item.FileName, item.Directory);
-        if (numbered != null) return numbered;
-        var archive = MultipartFiles.BaseArchive(item.FileName, item.Directory);
-        return archive != null && _numberedKeys.Contains(archive.Key) ? archive : null;
+        var parsed = Parse(item);
+        if (parsed.Numbered != null) return parsed.Numbered;
+        return parsed.Archive != null && _numberedKeys.Contains(parsed.Archive.Key) ? parsed.Archive : null;
     }
 
     private MultipartGroup Group(MultipartIdentity identity)
@@ -41,8 +53,13 @@ public sealed class MultipartGroups : IValueConverter
     public bool Refresh(IEnumerable<DownloadItem> visibleItems)
     {
         var items = visibleItems.ToList();
-        _numberedKeys = items.Select(item => MultipartFiles.Describe(item.FileName, item.Directory)?.Key)
+        _numberedKeys = items.Select(item => Parse(item).Numbered?.Key)
             .OfType<string>().ToHashSet(StringComparer.Ordinal);
+        if (_parsed.Count > items.Count + 64)
+        {
+            var live = items.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var stale in _parsed.Keys.Where(k => !live.Contains(k)).ToList()) _parsed.Remove(stale);
+        }
         var membership = new Dictionary<string, string?>();
         var batches = new Dictionary<string, List<DownloadItem>>();
         foreach (var item in items)

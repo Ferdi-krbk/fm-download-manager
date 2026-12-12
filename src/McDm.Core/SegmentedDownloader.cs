@@ -709,9 +709,11 @@ public sealed class SegmentedDownloader
             List<Chunk> chunksSnapshot;
             lock (c.StateLock)
             {
-                if (flush) RandomAccess.FlushToDisk(c.Handle);
                 chunksSnapshot = c.Chunks.Select(ch => new Chunk { Start = ch.Start, End = ch.End, Done = ch.Done }).ToList();
             }
+            // Snapshot first, then flush outside StateLock: everything in the snapshot is on disk
+            // once the flush returns, and a disk sync never stalls the chunk workers.
+            if (flush) RandomAccess.FlushToDisk(c.Handle);
             var state = new ResumeState { Total = c.Total, Validator = c.Validator, Ranges = true, Chunks = chunksSnapshot };
             var path = StatePath(c.Item.SavePath);
             var tmp = path + ".tmp";

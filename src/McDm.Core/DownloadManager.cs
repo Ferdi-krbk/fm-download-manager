@@ -576,10 +576,27 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
 
     // ───────────────────────── persistence ─────────────────────────
 
+    private readonly object _saveIo = new();
+    private int _savePending;
+    private static readonly TimeSpan SaveDebounce = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>Requests a coalesced save; bursts of state changes produce a single disk write.</summary>
     private void Save()
+    {
+        if (Interlocked.Exchange(ref _savePending, 1) == 1) return;
+        _ = Task.Run(async () =>
+        {
+            try { await Task.Delay(SaveDebounce).ConfigureAwait(false); } catch { }
+            Interlocked.Exchange(ref _savePending, 0);
+            SaveNow();
+        });
+    }
+
+    private void SaveNow()
     {
         try
         {
+            string json;
             lock (_gate)
             {
                 var rows = JsonSerializer.SerializeToNode(_all, JsonOpts)!.AsArray();
@@ -597,11 +614,14 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
                         && (_all[index].Request.Cookies is { Count: > 0 } || !string.IsNullOrEmpty(_all[index].Request.CookieHeader)))
                         request["ProtectedCredentials"] = CredentialProtection.Protect(secrets.ToJsonString());
                 }
-                var json = rows.ToJsonString(JsonOpts);
+                json = rows.ToJsonString(JsonOpts);
+            }
+            // Disk I/O happens outside the item lock so workers and the UI never wait on it.
+            lock (_saveIo)
+            {
                 var tmp = _dbPath + ".tmp";
                 File.WriteAllText(tmp, json);
-                File.WriteAllText(_dbPath + ".bak.tmp", json);
-                File.Move(_dbPath + ".bak.tmp", _dbPath + ".bak", overwrite: true);
+                File.Copy(tmp, _dbPath + ".bak", overwrite: true);
                 File.Move(tmp, _dbPath, overwrite: true);
             }
         }
@@ -649,7 +669,7 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
             }
             foreach (var i in _all.OrderBy(i => i.CreatedAt)) Items.Insert(0, i);
         // Migrate legacy plaintext cookies immediately, including the recovery copy.
-        Save();
+        SaveNow();
     }
 
     private void Post(Action a)
@@ -717,6 +737,6 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
         if (_networkHandler != null) NetworkChange.NetworkAvailabilityChanged -= _networkHandler;
         try { await Task.WhenAll(workers).ConfigureAwait(false); } catch { }
         _torrentEngine?.Dispose();
-        Save();
+        SaveNow();
     }
 }

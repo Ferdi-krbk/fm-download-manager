@@ -11,11 +11,13 @@ namespace McDm.Desktop;
 public partial class App : System.Windows.Application
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunValue = "FMDownloadManagerNext";
-    private const string ShowEventName = @"Local\FMDownloadManager.Next.Show";
+    private const string RunValue = "FM Download Manager";
+    private const string ShowEventName = @"Local\MCDownloadManager.Show";
+    private const string QuitEventName = @"Local\MCDownloadManager.Quit";
 
     private Mutex? _singleInstance;
     private EventWaitHandle? _showEvent;
+    private EventWaitHandle? _quitEvent;
     private Forms.NotifyIcon? _tray;
     private DownloadManager? _manager;
     private TorrentDownloader? _torrentEngine;
@@ -28,6 +30,9 @@ public partial class App : System.Windows.Application
     private DispatcherTimer? _schedulerTimer;
     private bool _schedulerWasInWindow;
     private bool _quitting;
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", SetLastError = true)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPWStr)] string AppID);
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -43,26 +48,41 @@ public partial class App : System.Windows.Application
             Shutdown(WindowsAntivirus.RunWorker(e.Args[1]));
             return;
         }
+        try
+        {
+            SetCurrentProcessExplicitAppUserModelID("FM.DownloadManager.3.0");
+        }
+        catch { }
 
         bool standalone = e.Args.Contains("--standalone");
+        bool quitRequested = e.Args.Contains("--quit");
         if (!standalone)
         {
-            _singleInstance = new Mutex(true, @"Local\FMDownloadManager.Next", out bool first);
+            _singleInstance = new Mutex(true, @"Local\MCDownloadManager.SingleInstance", out bool first);
             if (!first)
             {
-                try { using var ev = EventWaitHandle.OpenExisting(ShowEventName); ev.Set(); } catch { }
+                try
+                {
+                    using var ev = EventWaitHandle.OpenExisting(quitRequested ? QuitEventName : ShowEventName);
+                    ev.Set();
+                }
+                catch { }
                 Shutdown();
                 return;
             }
+            if (quitRequested) { Shutdown(); return; }
 
             _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+            _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
             new Thread(() =>
             {
+                var handles = new WaitHandle[] { _showEvent, _quitEvent };
                 while (!_quitting)
                 {
-                    _showEvent.WaitOne();
+                    int which = WaitHandle.WaitAny(handles);
                     if (_quitting) return;
-                    Dispatcher.BeginInvoke(ShowWindow);
+                    if (which == 0) Dispatcher.BeginInvoke(ShowWindow);
+                    else Dispatcher.BeginInvoke(Quit);
                 }
             }) { IsBackground = true, Name = "NextInstanceSignal" }.Start();
         }
@@ -244,6 +264,7 @@ public partial class App : System.Windows.Application
         if (_quitting) return;
         _quitting = true;
         _showEvent?.Set();
+        _quitEvent?.Set();
         _trayTimer?.Stop();
         _schedulerTimer?.Stop();
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }

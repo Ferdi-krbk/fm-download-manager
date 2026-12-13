@@ -1,5 +1,5 @@
 #define MyAppName "FM Download Manager"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "FM Download Manager Authors"
 #define MyAppURL "https://github.com/Ferdi-krbk/fm-download-manager"
 #define MyAppExeName "FMDownloadManager.exe"
@@ -24,6 +24,8 @@ SetupIconFile=..\src\McDm.App\Resources\app.ico
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
+CloseApplications=yes
+CloseApplicationsFilter=FMDownloadManager.exe,FMDownloadManagerNext.exe
 InfoAfterFile=extension_guide.txt
 
 [Languages]
@@ -39,6 +41,12 @@ turkish.OpenExtGuide=Resimli Eklenti Kurulum Rehberini Aç (HTML)
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "startupicon"; Description: "Start FM Download Manager with Windows"; GroupDescription: "Windows Integration:"
+
+[InstallDelete]
+Type: files; Name: "{app}\FMDownloadManager.pdb"
+Type: files; Name: "{app}\McDm.Core.pdb"
+Type: files; Name: "{app}\aspnetcorev2_inprocess.dll"
+Type: files; Name: "{app}\FMDownloadManagerNext.exe"
 
 [Files]
 ; Main published binaries (includes Tools and extension)

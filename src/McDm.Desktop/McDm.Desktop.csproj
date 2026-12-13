@@ -7,10 +7,11 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>McDm.Desktop</RootNamespace>
-    <AssemblyName>FMDownloadManagerNext</AssemblyName>
+    <AssemblyName>FMDownloadManager</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseAppHost>true</UseAppHost>
     <ApplicationIcon>..\McDm.App\Resources\app.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en;tr</SatelliteResourceLanguages>
     <Version>2.0.0</Version>
     <AssemblyVersion>2.0.0.0</AssemblyVersion>
     <FileVersion>2.0.0.0</FileVersion>
@@ -43,4 +44,8 @@
     <None Include="..\..\extension\**\*" Exclude="..\..\extension\token.json" Condition="Exists('..\..\extension')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="extension\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\..\docs\EKLENTI_KURULUMU.html" Condition="Exists('..\..\docs\EKLENTI_KURULUMU.html')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="EKLENTI_KURULUMU.html" />
   </ItemGroup>
+
+  <Target Name="RemovePublishedPairingSecret" AfterTargets="Publish">
+    <Delete Files="$(PublishDir)extension\token.json" />
+  </Target>
 </Project>

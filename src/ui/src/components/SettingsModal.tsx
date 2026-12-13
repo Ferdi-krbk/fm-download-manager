@@ -93,13 +93,13 @@ export function SettingsModal({
             {/* Header + Oval Segmented Tabs */}
             <div className="px-6 pt-5 pb-3.5 shrink-0 space-y-3.5" style={{ borderBottom: '1px solid var(--border)' }}>
               <div className="flex items-center justify-between">
-                <span className="text-[15.5px] font-semibold" style={{ color: 'var(--ink)' }}>
+                <span className="text-[15.5px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--ink)' }}>
                   {copy.settingsTitle}
                 </span>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer hover:bg-[var(--surface-hover)]"
+                  className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
                   style={{ color: 'var(--ink-3)' }}
                 >
                   <X size={15} />
@@ -115,17 +115,13 @@ export function SettingsModal({
                       key={t.id}
                       type="button"
                       onClick={() => setTab(t.id)}
-                      className="relative flex-1 h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap"
-                      style={{ color: active ? 'var(--ink)' : 'var(--ink-2)' }}
+                      className="relative flex-1 h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap transition-all duration-150"
+                      style={{
+                        color: active ? 'var(--ink)' : 'var(--ink-2)',
+                        background: active ? 'var(--bg-elevated)' : 'transparent',
+                        boxShadow: active ? 'var(--shadow-card)' : 'none',
+                      }}
                     >
-                      {active && (
-                        <motion.div
-                          layoutId="settings-tab-pill"
-                          transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                          className="absolute inset-0 rounded-full"
-                          style={{ background: 'var(--bg-elevated)', boxShadow: 'var(--shadow-card)' }}
-                        />
-                      )}
                       <Icon size={13.5} className="relative z-10" style={{ color: active ? 'var(--accent)' : undefined }} />
                       <span className="relative z-10 truncate">{t.label}</span>
                     </button>
@@ -168,7 +164,7 @@ export function SettingsModal({
                         type="text"
                         value={draft.downloadDirectory}
                         onChange={(e) => update('downloadDirectory', e.target.value)}
-                        className="flex-1 h-9 px-3.5 rounded-full font-mono text-[12px] outline-none"
+                        className="flex-1 h-9 px-3.5 rounded-full text-[12.5px] font-medium outline-none"
                         style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
                       />
                       <button
@@ -177,7 +173,7 @@ export function SettingsModal({
                           const p = await onBrowseFolder();
                           if (p) update('downloadDirectory', p);
                         }}
-                        className="h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap"
+                        className="h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap pill-glass-hover"
                         style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
                       >
                         <FolderOpen size={13.5} />
@@ -233,7 +229,7 @@ export function SettingsModal({
                       rows={2}
                       value={draft.capturedExtensions}
                       onChange={(e) => update('capturedExtensions', e.target.value)}
-                      className="w-full p-3 rounded-[16px] font-mono text-[11.5px] outline-none resize-none"
+                      className="w-full p-3 rounded-[20px] text-[12px] font-medium leading-relaxed outline-none resize-none"
                       style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
                     />
                   </FieldLabel>
@@ -316,7 +312,7 @@ export function SettingsModal({
                           value={customHex}
                           onChange={(e) => setCustomHex(e.target.value)}
                           maxLength={9}
-                          className="flex-1 h-8 px-3 rounded-full font-mono text-[12px] outline-none"
+                          className="flex-1 h-8 px-3 rounded-full text-[12px] font-medium tabular-nums outline-none"
                           style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--ink)' }}
                         />
                         <button
@@ -410,7 +406,7 @@ export function SettingsModal({
                         type="text"
                         value={draft.schedulerStartTime}
                         onChange={(e) => update('schedulerStartTime', e.target.value)}
-                        className="w-full h-9 px-3.5 rounded-full font-mono text-[12.5px] outline-none"
+                        className="w-full h-9 px-3.5 rounded-full text-[12.5px] font-medium tabular-nums outline-none"
                         style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
                       />
                     </FieldLabel>
@@ -419,7 +415,7 @@ export function SettingsModal({
                         type="text"
                         value={draft.schedulerStopTime}
                         onChange={(e) => update('schedulerStopTime', e.target.value)}
-                        className="w-full h-9 px-3.5 rounded-full font-mono text-[12.5px] outline-none"
+                        className="w-full h-9 px-3.5 rounded-full text-[12.5px] font-medium tabular-nums outline-none"
                         style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
                       />
                     </FieldLabel>
@@ -486,7 +482,7 @@ function NumberInput({
       min={min}
       max={max}
       onChange={(e) => onChange(Math.max(min, Math.min(max, Number(e.target.value) || 0)))}
-      className="w-full h-9 px-3.5 rounded-full font-mono text-[12.5px] outline-none"
+      className="w-full h-9 px-3.5 rounded-full text-[12.5px] font-medium tabular-nums outline-none"
       style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
     />
   );

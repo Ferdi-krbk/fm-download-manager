@@ -95,8 +95,10 @@ export function TopHeader({
           initial={false}
           animate={{ width: expandedSearch ? 196 : 36 }}
           transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-          className="h-9 rounded-full flex items-center overflow-hidden liquid-glass glass-glint"
+          className="h-9 rounded-full flex items-center overflow-hidden glass-glint"
           style={{
+            background: 'var(--glass-bg)',
+            border: '1px solid var(--glass-outer)',
             paddingLeft: expandedSearch ? 12 : 0,
             paddingRight: expandedSearch ? 8 : 0,
             justifyContent: expandedSearch ? 'flex-start' : 'center',

@@ -63,7 +63,7 @@ export function AddDownloadModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 8 }}
             transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-            className="w-full max-w-[480px] rounded-[26px] overflow-hidden liquid-glass"
+            className="w-full max-w-[480px] rounded-[28px] overflow-hidden liquid-glass"
           >
             <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: '1px solid var(--border)' }}>
               <div className="flex items-center gap-2.5">
@@ -73,14 +73,14 @@ export function AddDownloadModal({
                 >
                   <Link2 size={15} />
                 </div>
-                <span className="text-[15px] font-semibold" style={{ color: 'var(--ink)' }}>
+                <span className="text-[15px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--ink)' }}>
                   {copy.addModalTitle}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer hover:bg-[var(--surface-hover)]"
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
                 style={{ color: 'var(--ink-3)' }}
               >
                 <X size={15} />
@@ -98,7 +98,7 @@ export function AddDownloadModal({
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={copy.urlsPlaceholder}
-                className="w-full p-3.5 rounded-[18px] font-mono text-[12px] outline-none resize-none focus:ring-2"
+                className="w-full p-3.5 rounded-[20px] text-[12.5px] font-medium leading-relaxed outline-none resize-none focus:ring-2"
                 style={{
                   background: 'var(--surface-tint)',
                   border: '1px solid var(--border)',
@@ -117,7 +117,7 @@ export function AddDownloadModal({
                     type="text"
                     value={dir}
                     onChange={(e) => setDir(e.target.value)}
-                    className="flex-1 h-9 px-3.5 rounded-full font-mono text-[12px] outline-none"
+                    className="flex-1 h-9 px-3.5 rounded-full text-[12.5px] font-medium outline-none"
                     style={{
                       background: 'var(--surface-tint)',
                       border: '1px solid var(--border)',
@@ -130,7 +130,7 @@ export function AddDownloadModal({
                       const chosen = await onBrowseFolder();
                       if (chosen) setDir(chosen);
                     }}
-                    className="h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer hover:bg-[var(--surface-hover)] whitespace-nowrap"
+                    className="h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer pill-glass-hover whitespace-nowrap"
                     style={{
                       background: 'var(--surface-tint)',
                       border: '1px solid var(--border)',
@@ -148,7 +148,7 @@ export function AddDownloadModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 px-4 rounded-full text-[12.5px] font-medium cursor-pointer hover:bg-[var(--surface-hover)]"
+                className="h-9 px-4 rounded-full text-[12.5px] font-medium cursor-pointer pill-glass-hover"
                 style={{ color: 'var(--ink-2)' }}
               >
                 {copy.close}

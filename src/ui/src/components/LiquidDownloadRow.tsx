@@ -1,5 +1,4 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   AlertCircle,
   Check,
@@ -33,7 +32,6 @@ interface Props {
 
 export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   item,
-  index = 0,
   expanded,
   isTr,
   copy,
@@ -46,12 +44,38 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   onRemove,
 }: Props) {
   const [copied, setCopied] = useState(false);
+  const [mountDetail, setMountDetail] = useState(expanded);
+  const [openVisual, setOpenVisual] = useState(expanded);
+  const prevStatusRef = useRef(item.status);
+  const [justCompleted, setJustCompleted] = useState(false);
 
   const isDownloading = item.status === 'Downloading';
   const isCompleted = item.status === 'Completed';
   const isPaused = item.status === 'Paused';
   const isFailed = item.status === 'Failed';
   const isQueued = item.status === 'Queued';
+
+  useEffect(() => {
+    if (prevStatusRef.current !== 'Completed' && item.status === 'Completed') {
+      setJustCompleted(true);
+      const t = setTimeout(() => setJustCompleted(false), 950);
+      prevStatusRef.current = item.status;
+      return () => clearTimeout(t);
+    }
+    prevStatusRef.current = item.status;
+  }, [item.status]);
+
+  useEffect(() => {
+    if (expanded) {
+      setMountDetail(true);
+      const raf = requestAnimationFrame(() => setOpenVisual(true));
+      return () => cancelAnimationFrame(raf);
+    } else {
+      setOpenVisual(false);
+      const t = setTimeout(() => setMountDetail(false), 220);
+      return () => clearTimeout(t);
+    }
+  }, [expanded]);
 
   const canPause = isDownloading || isQueued;
   const canResume = isPaused || isFailed;
@@ -145,16 +169,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 24, scale: 0.96, transition: { duration: 0.16 } }}
-      transition={{
-        type: 'spring',
-        stiffness: 440,
-        damping: 32,
-        delay: Math.min(index * 0.03, 0.18),
-      }}
+    <div
       className="group glass-row relative overflow-hidden"
       style={
         expanded
@@ -195,9 +210,6 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
         </>
       )}
 
-      {/* GPU Hover Specular Sheen */}
-      <span aria-hidden="true" className="row-sheen" />
-
       {/* Main Row */}
       <div
         onClick={() => onToggleExpand(item.id)}
@@ -208,9 +220,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
           isCompleted ? 'hover:bg-[var(--surface-hover)]' : ''
         }`}
       >
-        <div className="transition-transform duration-200 ease-out group-hover:scale-105 group-hover:-rotate-3">
-          <FileGlyph item={item} />
-        </div>
+        <FileGlyph item={item} />
 
         <div className="flex-1 min-w-0">
           <div className="text-[14px] font-semibold tracking-tight truncate" style={{ color: 'var(--ink)' }}>
@@ -288,16 +298,15 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
           ) : isCompleted ? (
             <div className="flex justify-end">
               <span className="relative inline-flex items-center justify-center">
-                <span className="check-ripple absolute inset-0 rounded-full border-2 border-[#22C55E] pointer-events-none" />
-                <motion.span
-                  initial={{ scale: 0.4, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                {justCompleted && (
+                  <span className="check-ripple absolute inset-0 rounded-full border-2 border-[#22C55E] pointer-events-none" />
+                )}
+                <span
                   className="relative w-6 h-6 rounded-full inline-flex items-center justify-center text-white shadow-sm"
                   style={{ background: '#22C55E' }}
                 >
                   <Check size={13.5} strokeWidth={2.7} />
-                </motion.span>
+                </span>
               </span>
             </div>
           ) : isFailed ? (
@@ -319,84 +328,86 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
         </div>
       </div>
 
-      {/* Zero-Stutter Native CSS Grid Accordion Detail Card */}
-      <div
-        className="accordion-grid relative z-10"
-        data-open={expanded}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="accordion-body">
-          <div
-            className="accordion-card mx-4 mb-3.5 p-3.5 rounded-[24px] space-y-3"
-            style={{
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            {/* Crisp Oval Metadata Pills */}
-            <div className="flex flex-wrap items-center gap-2 text-[11.5px] tabular-nums">
-              {host && <MetaPill label={host} />}
-              <MetaPill label={`${copy.connections}: ${item.activeConnections}`} />
-              <MetaPill label={`${copy.resumable}: ${item.supportsRanges ? copy.yes : copy.no}`} />
-              {item.scanResult && <MetaPill label={`${copy.antivirus}: ${item.scanResult}`} accent />}
-            </div>
+      {/* Lazy-Mounted Zero-Stutter Native CSS Grid Accordion Detail Card */}
+      {mountDetail && (
+        <div
+          className="accordion-grid relative z-10"
+          data-open={openVisual}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="accordion-body">
+            <div
+              className="accordion-card mx-4 mb-3.5 p-3.5 rounded-[24px] space-y-3"
+              style={{
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              {/* Crisp Oval Metadata Pills */}
+              <div className="flex flex-wrap items-center gap-2 text-[11.5px] tabular-nums">
+                {host && <MetaPill label={host} />}
+                <MetaPill label={`${copy.connections}: ${item.activeConnections}`} />
+                <MetaPill label={`${copy.resumable}: ${item.supportsRanges ? copy.yes : copy.no}`} />
+                {item.scanResult && <MetaPill label={`${copy.antivirus}: ${item.scanResult}`} accent />}
+              </div>
 
-            {/* URL + Save path */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11.5px]">
-              <div
-                className="px-3.5 py-2 rounded-full flex items-center justify-between gap-2 min-w-0"
-                style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)' }}
-              >
-                <span className="font-mono truncate select-text" style={{ color: 'var(--ink-2)' }}>
-                  {item.url}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="shrink-0 flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap pill-glass-hover px-2 py-0.5"
-                  style={{ color: 'var(--accent)' }}
+              {/* URL + Save path (Unified Clean App Font) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[12px]">
+                <div
+                  className="px-3.5 py-2 rounded-full flex items-center justify-between gap-2 min-w-0"
+                  style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)' }}
                 >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
-                  <span>{copied ? copy.copied : copy.copyUrl}</span>
-                </button>
+                  <span className="truncate select-text font-medium" style={{ color: 'var(--ink-2)' }}>
+                    {item.url}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="shrink-0 flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap pill-glass-hover px-2 py-0.5"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {copied ? <Check size={12} /> : <Copy size={12} />}
+                    <span>{copied ? copy.copied : copy.copyUrl}</span>
+                  </button>
+                </div>
+
+                <div
+                  className="px-3.5 py-2 rounded-full truncate select-text font-medium"
+                  style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
+                  title={item.savePath || item.directory}
+                >
+                  {item.savePath || item.directory}
+                </div>
               </div>
 
-              <div
-                className="px-3.5 py-2 rounded-full font-mono truncate select-text"
-                style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
-                title={item.savePath || item.directory}
-              >
-                {item.savePath || item.directory}
-              </div>
-            </div>
+              {/* Oval Action Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {canPause && (
+                    <OvalBtn icon={Pause} label={copy.pause} onClick={() => onPause(item.id)} />
+                  )}
+                  {canResume && (
+                    <OvalBtn icon={Play} label={copy.resume} onClick={() => onResume(item.id)} primary />
+                  )}
+                  {isCompleted && (
+                    <OvalBtn icon={ExternalLink} label={copy.openFile} onClick={() => onOpenFile(item.id)} primary />
+                  )}
+                  <OvalBtn icon={FolderOpen} label={copy.openFolder} onClick={() => onOpenFolder(item.id)} />
+                  {(isCompleted || isFailed) && item.savePath && (
+                    <OvalBtn icon={ShieldCheck} label={copy.scanNow} onClick={() => onScan(item.id)} />
+                  )}
+                </div>
 
-            {/* Oval Action Pills */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {canPause && (
-                  <OvalBtn icon={Pause} label={copy.pause} onClick={() => onPause(item.id)} />
-                )}
-                {canResume && (
-                  <OvalBtn icon={Play} label={copy.resume} onClick={() => onResume(item.id)} primary />
-                )}
-                {isCompleted && (
-                  <OvalBtn icon={ExternalLink} label={copy.openFile} onClick={() => onOpenFile(item.id)} primary />
-                )}
-                <OvalBtn icon={FolderOpen} label={copy.openFolder} onClick={() => onOpenFolder(item.id)} />
-                {(isCompleted || isFailed) && item.savePath && (
-                  <OvalBtn icon={ShieldCheck} label={copy.scanNow} onClick={() => onScan(item.id)} />
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <OvalBtn icon={Trash2} label={copy.delete} onClick={() => onRemove(item.id, false)} />
-                <OvalBtn icon={Trash2} label={copy.deleteWithFile} onClick={() => onRemove(item.id, true)} danger />
+                <div className="flex items-center gap-1.5">
+                  <OvalBtn icon={Trash2} label={copy.delete} onClick={() => onRemove(item.id, false)} />
+                  <OvalBtn icon={Trash2} label={copy.deleteWithFile} onClick={() => onRemove(item.id, true)} danger />
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </motion.div>
+      )}
+    </div>
   );
 });
 

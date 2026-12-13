@@ -10,8 +10,8 @@ public partial class DarkMessageBox : Window
     public DarkMessageBox(string message, string title, MessageBoxButton buttons, MessageBoxImage image)
     {
         InitializeComponent();
-        TxtTitle.Text = string.IsNullOrWhiteSpace(title) ? "FM DOWNLOAD MANAGER" : title;
-        TxtMessage.Text = message;
+        TxtTitle.Text = string.IsNullOrWhiteSpace(title) ? "FM Download Manager" : title;
+        TxtMessage.Text = (message ?? string.Empty).Replace("\\n", Environment.NewLine);
 
         // Setup Icon Path
         switch (image)

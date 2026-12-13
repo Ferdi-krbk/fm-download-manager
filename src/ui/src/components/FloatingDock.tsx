@@ -205,7 +205,7 @@ export function FloatingDock({
                 value={customHex}
                 onChange={(e) => setCustomHex(e.target.value)}
                 maxLength={9}
-                className="flex-1 h-8 px-3 rounded-full text-[12px] font-mono outline-none"
+                className="flex-1 h-8 px-3 rounded-full text-[12px] font-medium tabular-nums outline-none"
                 style={{
                   background: 'var(--surface-tint)',
                   border: '1px solid var(--border)',
@@ -289,19 +289,12 @@ export function FloatingDock({
               transition={{ type: 'spring', stiffness: 520, damping: 22 }}
               onClick={tab.onClick}
               className="relative h-9 px-3.5 rounded-full flex items-center gap-2 text-[12.5px] font-medium cursor-pointer whitespace-nowrap shrink-0 pill-glass-hover"
-              style={{ color: isCurrent ? 'var(--ink)' : 'var(--ink-2)' }}
+              style={{
+                color: isCurrent ? 'var(--ink)' : 'var(--ink-2)',
+                background: isCurrent ? 'var(--accent-soft)' : 'transparent',
+                boxShadow: isCurrent ? 'inset 0 0 0 1px var(--accent-ring)' : 'none',
+              }}
             >
-              {isCurrent && (
-                <motion.div
-                  layoutId="dock-active-pill"
-                  transition={{ type: 'spring', stiffness: 480, damping: 35 }}
-                  className="absolute inset-0 rounded-full"
-                  style={{
-                    background: 'var(--accent-soft)',
-                    boxShadow: 'inset 0 0 0 1px var(--accent-ring)',
-                  }}
-                />
-              )}
               <span className="relative z-10 flex items-center gap-1.5">
                 {tab.dot ? (
                   <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'var(--accent)' }} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { Download, SearchX } from 'lucide-react';
 import { bridge, isWebViewHost, type WindowTransitionPhase } from './lib/bridge';
 import { groupDownloads } from './lib/format';
@@ -233,8 +233,6 @@ export function App() {
           }
         }}
       >
-        <div aria-hidden="true" className="aurora-orb-a" />
-        <div aria-hidden="true" className="aurora-orb-b" />
         <TopHeader
           copy={copy}
           isTr={isTr}
@@ -258,101 +256,89 @@ export function App() {
           onClose={() => bridge.invoke('window:close')}
         />
 
-        {/* Spacious Centered Liquid Stream */}
+        {/* Spacious Centered Liquid Stream on Dedicated GPU Compositor Layer */}
         <main
           className="flex-1 overflow-y-auto px-6 pt-2 pb-32"
+          style={{ transform: 'translateZ(0)', willChange: 'scroll-position' }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setExpandedId(null);
           }}
         >
           <div className="max-w-[820px] mx-auto">
-            <AnimatePresence mode="wait" initial={false}>
-              {entries.length === 0 ? (
-                <motion.div
-                  key={`empty-${filter}-${category}-${search}`}
-                  initial={{ opacity: 0, y: 10, scale: 0.99 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -8, scale: 0.99 }}
-                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                  className="py-20 flex flex-col items-center justify-center text-center px-6"
+            {entries.length === 0 ? (
+              <div
+                key={`empty-${filter}-${category}-${search}`}
+                className="tab-enter py-20 flex flex-col items-center justify-center text-center px-6"
+              >
+                <div
+                  className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
+                  style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                 >
-                  <div
-                    className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
-                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                  >
-                    {state.items.length === 0 ? <Download size={26} /> : <SearchX size={26} />}
-                  </div>
-                  <div className="text-[17px] font-semibold" style={{ color: 'var(--ink)' }}>
-                    {state.items.length === 0 ? copy.emptyTitle : copy.noMatchesTitle}
-                  </div>
-                  <p className="text-[13px] mt-1.5 max-w-[340px]" style={{ color: 'var(--ink-2)' }}>
-                    {state.items.length === 0 ? copy.emptySubtitle : copy.noMatchesSubtitle}
-                  </p>
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.04 }}
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => {
-                      if (state.items.length === 0) setAddOpen(true);
-                      else {
-                        setSearch('');
-                        setSearchOpen(false);
-                        setFilter('all');
-                        setCategory('all');
-                      }
-                    }}
-                    className="mt-5 h-9 px-5 rounded-full text-[12.5px] font-semibold cursor-pointer"
-                    style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
-                  >
-                    {state.items.length === 0 ? copy.addUrl : copy.clearFilters}
-                  </motion.button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key={`${filter}-${category}`}
-                  initial={{ opacity: 0, y: 10, scale: 0.992 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -8, scale: 0.992 }}
-                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                  className="space-y-2.5"
+                  {state.items.length === 0 ? <Download size={26} /> : <SearchX size={26} />}
+                </div>
+                <div className="text-[17px] font-semibold" style={{ color: 'var(--ink)' }}>
+                  {state.items.length === 0 ? copy.emptyTitle : copy.noMatchesTitle}
+                </div>
+                <p className="text-[13px] mt-1.5 max-w-[340px]" style={{ color: 'var(--ink-2)' }}>
+                  {state.items.length === 0 ? copy.emptySubtitle : copy.noMatchesSubtitle}
+                </p>
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => {
+                    if (state.items.length === 0) setAddOpen(true);
+                    else {
+                      setSearch('');
+                      setSearchOpen(false);
+                      setFilter('all');
+                      setCategory('all');
+                    }
+                  }}
+                  className="mt-5 h-9 px-5 rounded-full text-[12.5px] font-semibold cursor-pointer"
+                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                 >
-                  {entries.map((entry, idx) =>
-                    entry.kind === 'single' ? (
-                      <LiquidDownloadRow
-                        key={entry.item.id}
-                        item={entry.item}
-                        index={idx}
-                        expanded={expandedId === entry.item.id}
-                        isTr={isTr}
-                        copy={copy}
-                        onToggleExpand={handleToggleExpand}
-                        onPause={handlePause}
-                        onResume={handleResume}
-                        onOpenFile={handleOpenFile}
-                        onOpenFolder={handleOpenFolder}
-                        onScan={handleScan}
-                        onRemove={handleRemove}
-                      />
-                    ) : (
-                      <LiquidMultipartRow
-                        key={entry.batch.key}
-                        batch={entry.batch}
-                        expandedId={expandedId}
-                        isTr={isTr}
-                        copy={copy}
-                        onToggleExpand={handleToggleExpand}
-                        onPause={handlePause}
-                        onResume={handleResume}
-                        onOpenFile={handleOpenFile}
-                        onOpenFolder={handleOpenFolder}
-                        onScan={handleScan}
-                        onRemove={handleRemove}
-                      />
-                    )
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  {state.items.length === 0 ? copy.addUrl : copy.clearFilters}
+                </motion.button>
+              </div>
+            ) : (
+              <div key={`${filter}-${category}`} className="tab-enter space-y-2.5">
+                {entries.map((entry, idx) =>
+                  entry.kind === 'single' ? (
+                    <LiquidDownloadRow
+                      key={entry.item.id}
+                      item={entry.item}
+                      index={idx}
+                      expanded={expandedId === entry.item.id}
+                      isTr={isTr}
+                      copy={copy}
+                      onToggleExpand={handleToggleExpand}
+                      onPause={handlePause}
+                      onResume={handleResume}
+                      onOpenFile={handleOpenFile}
+                      onOpenFolder={handleOpenFolder}
+                      onScan={handleScan}
+                      onRemove={handleRemove}
+                    />
+                  ) : (
+                    <LiquidMultipartRow
+                      key={entry.batch.key}
+                      batch={entry.batch}
+                      expandedId={expandedId}
+                      isTr={isTr}
+                      copy={copy}
+                      onToggleExpand={handleToggleExpand}
+                      onPause={handlePause}
+                      onResume={handleResume}
+                      onOpenFile={handleOpenFile}
+                      onOpenFolder={handleOpenFolder}
+                      onScan={handleScan}
+                      onRemove={handleRemove}
+                    />
+                  )
+                )}
+              </div>
+            )}
           </div>
         </main>
 

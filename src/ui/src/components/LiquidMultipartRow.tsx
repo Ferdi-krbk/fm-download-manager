@@ -1,5 +1,4 @@
-import { memo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { memo, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { CopyDict } from '../lib/i18n';
 import type { MultipartBatch } from '../lib/format';
@@ -35,6 +34,21 @@ export const LiquidMultipartRow = memo(function LiquidMultipartRow({
   onRemove,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [mountBody, setMountBody] = useState(false);
+  const [openVisual, setOpenVisual] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMountBody(true);
+      const raf = requestAnimationFrame(() => setOpenVisual(true));
+      return () => cancelAnimationFrame(raf);
+    } else {
+      setOpenVisual(false);
+      const t = setTimeout(() => setMountBody(false), 220);
+      return () => clearTimeout(t);
+    }
+  }, [open]);
+
   const ratio =
     batch.totalBytes > 0
       ? Math.max(0, Math.min(1, batch.downloadedBytes / batch.totalBytes))
@@ -58,13 +72,12 @@ export const LiquidMultipartRow = memo(function LiquidMultipartRow({
         onClick={() => setOpen((v) => !v)}
         className="relative z-10 px-4 py-3 flex items-center gap-3.5 cursor-pointer hover:bg-[var(--surface-hover)] transition-colors"
       >
-        <motion.div
-          animate={{ rotate: open ? 90 : 0 }}
-          transition={{ type: 'spring', stiffness: 450, damping: 30 }}
+        <div
+          className={`transition-transform duration-200 ease-out ${open ? 'rotate-90' : ''}`}
           style={{ color: 'var(--ink-2)' }}
         >
           <ChevronRight size={16} />
-        </motion.div>
+        </div>
 
         <FileGlyph item={{ displayName: batch.label, kind: 'File' }} />
 
@@ -84,28 +97,30 @@ export const LiquidMultipartRow = memo(function LiquidMultipartRow({
         )}
       </div>
 
-      <div className="accordion-grid relative z-10" data-open={open}>
-        <div className="accordion-body">
-          <div className="accordion-card p-2.5 pl-8 space-y-1.5" style={{ borderTop: '1px solid var(--border)' }}>
-            {batch.items.map((item) => (
-              <LiquidDownloadRow
-                key={item.id}
-                item={item}
-                expanded={expandedId === item.id}
-                isTr={isTr}
-                copy={copy}
-                onToggleExpand={onToggleExpand}
-                onPause={onPause}
-                onResume={onResume}
-                onOpenFile={onOpenFile}
-                onOpenFolder={onOpenFolder}
-                onScan={onScan}
-                onRemove={onRemove}
-              />
-            ))}
+      {mountBody && (
+        <div className="accordion-grid relative z-10" data-open={openVisual}>
+          <div className="accordion-body">
+            <div className="accordion-card p-2.5 pl-8 space-y-1.5" style={{ borderTop: '1px solid var(--border)' }}>
+              {batch.items.map((item) => (
+                <LiquidDownloadRow
+                  key={item.id}
+                  item={item}
+                  expanded={expandedId === item.id}
+                  isTr={isTr}
+                  copy={copy}
+                  onToggleExpand={onToggleExpand}
+                  onPause={onPause}
+                  onResume={onResume}
+                  onOpenFile={onOpenFile}
+                  onOpenFolder={onOpenFolder}
+                  onScan={onScan}
+                  onRemove={onRemove}
+                />
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 });

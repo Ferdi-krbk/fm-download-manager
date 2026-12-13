@@ -53,7 +53,7 @@
 
   --shadow-glass: 0 20px 44px -12px rgba(17, 24, 48, 0.16), 0 4px 14px -2px rgba(17, 24, 48, 0.06), inset 0 1.5px 2px rgba(255, 255, 255, 0.98), inset 0 -1px 2px rgba(17, 24, 48, 0.04);
   --shadow-island: var(--island-shadow);
-  --shadow-card: 0 8px 22px -8px rgba(17, 24, 48, 0.10), 0 1px 3px rgba(17, 24, 48, 0.04), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96), inset 0 -1px 1px rgba(17, 24, 48, 0.03);
+  --shadow-card: 0 3px 12px -4px rgba(17, 24, 48, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 :root[data-theme="dark"] {
@@ -92,7 +92,7 @@
 
   --shadow-glass: 0 22px 48px -12px rgba(0, 0, 0, 0.68), inset 0 1px 1px rgba(255, 255, 255, 0.18), inset 0 -1px 2px rgba(0, 0, 0, 0.3);
   --shadow-island: 0 18px 40px -8px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.16);
-  --shadow-card: 0 6px 18px -6px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.10);
+  --shadow-card: 0 4px 14px -6px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
 * {
@@ -151,21 +151,19 @@ html.is-desktop .app-canvas {
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.14);
 }
 
-/* Floating frosted glass overlays (Dynamic Island, Modals, Popovers) */
+/* Floating frosted glass overlays (Modals, Popovers) */
 .liquid-glass {
   background: var(--glass-bg);
-  backdrop-filter: blur(24px) saturate(195%);
-  -webkit-backdrop-filter: blur(24px) saturate(195%);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
   border: 1px solid var(--glass-outer);
   box-shadow: var(--shadow-glass);
   transform: translateZ(0);
 }
 
-/* Heavy frosted capsule for Floating Dock so list text never bleeds behind buttons */
+/* Frosted Floating Dock without backdrop-filter scroll readback stalls */
 .dock-glass {
   background: var(--dock-bg);
-  backdrop-filter: blur(34px) saturate(210%);
-  -webkit-backdrop-filter: blur(34px) saturate(210%);
   border: 1px solid var(--glass-outer);
   box-shadow: var(--shadow-glass);
   transform: translateZ(0);
@@ -240,15 +238,14 @@ html.is-desktop .app-canvas {
   transform: scale(0.95);
 }
 
-/* Translucent refractive row capsule (virtualized paint skipping via content-visibility, zero layer bloat) */
+/* Translucent refractive row capsule (silky 120fps scroll via layout/style containment, zero layer bloat) */
 .glass-row {
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   border-radius: 28px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 64px;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease, box-shadow 220ms ease, border-color 180ms ease;
+  contain: layout style;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, box-shadow 200ms ease, border-color 160ms ease;
 }
 
 .glass-row:hover {
@@ -340,51 +337,20 @@ html.is-desktop .app-canvas {
   will-change: transform, opacity;
 }
 
-/* Lightweight GPU ambient aurora float (zero filter: blur) */
-@keyframes aurora-float-a {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
+/* Pure GPU instant tab-switch crossfade (<4ms commit, 120fps glide) */
+@keyframes tab-enter {
+  from {
+    opacity: 0.4;
+    transform: translate3d(0, 6px, 0);
   }
-  50% {
-    transform: translate3d(42px, 24px, 0) scale(1.08);
-  }
-}
-
-@keyframes aurora-float-b {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-38px, -22px, 0) scale(1.09);
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.aurora-orb-a {
-  position: absolute;
-  top: -120px;
-  left: -80px;
-  width: 420px;
-  height: 420px;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: radial-gradient(circle, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.14) 0%, transparent 70%);
-  animation: aurora-float-a 18s ease-in-out infinite;
-  will-change: transform;
-}
-
-.aurora-orb-b {
-  position: absolute;
-  bottom: -140px;
-  right: -90px;
-  width: 460px;
-  height: 460px;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 70%);
-  animation: aurora-float-b 24s ease-in-out infinite;
-  will-change: transform;
+.tab-enter {
+  animation: tab-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes soft-pulse {
@@ -402,34 +368,6 @@ html.is-desktop .app-canvas {
 .soft-pulse {
   animation: soft-pulse 2.1s ease-in-out infinite;
   will-change: transform, opacity;
-}
-
-/* Pure GPU hover specular sweep across row cards */
-.row-sheen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  border-radius: inherit;
-}
-
-.row-sheen::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -35%;
-  width: 32%;
-  transform: translate3d(-40%, 0, 0) skewX(-22deg);
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.24) 50%, transparent 100%);
-  opacity: 0;
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
-  will-change: transform, opacity;
-}
-
-.glass-row:hover .row-sheen::after {
-  opacity: 1;
-  transform: translate3d(420%, 0, 0) skewX(-22deg);
 }
 
 /* Zero-stutter native CSS Grid accordion (eliminates Framer Motion height: auto JS reflow on first open) */
@@ -465,10 +403,8 @@ html.is-desktop .app-canvas {
   .liquid-shimmer::after,
   .eq-bar,
   .check-ripple,
-  .aurora-orb-a,
-  .aurora-orb-b,
+  .tab-enter,
   .soft-pulse,
-  .row-sheen::after,
   .accordion-grid,
   .accordion-card {
     animation: none;
@@ -479,10 +415,8 @@ html.is-desktop .app-canvas {
 :root[data-motion="off"] .liquid-shimmer::after,
 :root[data-motion="off"] .eq-bar,
 :root[data-motion="off"] .check-ripple,
-:root[data-motion="off"] .aurora-orb-a,
-:root[data-motion="off"] .aurora-orb-b,
+:root[data-motion="off"] .tab-enter,
 :root[data-motion="off"] .soft-pulse,
-:root[data-motion="off"] .row-sheen::after,
 :root[data-motion="off"] .accordion-grid,
 :root[data-motion="off"] .accordion-card {
   animation: none;

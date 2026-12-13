@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { memo } from 'react';
 import {
   File,
   FileArchive,
@@ -29,17 +29,15 @@ const TILE_GRADIENTS: Record<string, { top: string; bottom: string; glow: string
   file: { top: '#94A3B8', bottom: '#475569', glow: 'rgba(71, 85, 105, 0.26)' },
 };
 
-export function FileGlyph({ item, size = 'md' }: Props) {
+export const FileGlyph = memo(function FileGlyph({ item, size = 'md' }: Props) {
   const visual = getFileVisual(item);
   const grad = TILE_GRADIENTS[visual.kind] ?? TILE_GRADIENTS.file;
   const dim = size === 'lg' ? 'w-12 h-12 rounded-full' : 'w-11 h-11 rounded-full';
   const iconSize = size === 'lg' ? 21 : 19;
 
   return (
-    <motion.div
-      whileHover={{ scale: 1.09, rotate: -4 }}
-      transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-      className={`${dim} shrink-0 flex items-center justify-center relative overflow-hidden`}
+    <div
+      className={`${dim} shrink-0 flex items-center justify-center relative overflow-hidden transition-transform duration-200 ease-out group-hover:scale-105 group-hover:-rotate-3`}
       style={{
         background: `linear-gradient(155deg, ${grad.top} 0%, ${grad.bottom} 100%)`,
         color: '#FFFFFF',
@@ -64,9 +62,9 @@ export function FileGlyph({ item, size = 'md' }: Props) {
       ) : (
         <InnerIcon kind={visual.kind} size={iconSize} />
       )}
-    </motion.div>
+    </div>
   );
-}
+});
 
 function InnerIcon({ kind, size }: { kind: string; size: number }) {
   const Icon = (() => {

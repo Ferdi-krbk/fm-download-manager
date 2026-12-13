@@ -365,8 +365,6 @@ export function DynamicIsland({
           willChange: 'transform, opacity',
           color: 'var(--island-ink)',
           background: 'var(--island-bg)',
-          backdropFilter: 'blur(18px) saturate(185%)',
-          WebkitBackdropFilter: 'blur(18px) saturate(185%)',
           border: '1px solid var(--island-border)',
           boxShadow: 'var(--island-shadow)',
         }}
@@ -400,8 +398,8 @@ export function DynamicIsland({
                 willChange: 'transform, opacity',
                 color: 'var(--island-ink)',
                 background: 'var(--island-bg)',
-                backdropFilter: 'blur(18px) saturate(185%)',
-                WebkitBackdropFilter: 'blur(18px) saturate(185%)',
+                backdropFilter: 'blur(14px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(14px) saturate(180%)',
                 border: '1px solid var(--island-border)',
                 boxShadow: 'var(--shadow-glass)',
               }}

@@ -249,6 +249,7 @@ html.is-desktop .app-canvas::before {
 .glass-row:hover {
   background: var(--surface-hover);
   border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.30);
+  box-shadow: 0 8px 22px -8px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transform: translate3d(0, -1.5px, 0);
 }
 

@@ -220,13 +220,13 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","FM Inter",sans-serif;font-weight:400}
 .fm-wrap{position:absolute;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none;opacity:0;transform:translateX(-100%);transition:opacity .16s ease}
 .fm-wrap.fm-visible{opacity:1;pointer-events:auto}
-.fm-bar{width:38px;height:38px;border:1px solid rgba(255,255,255,.32);border-radius:999px;background:linear-gradient(155deg,rgba(255,255,255,.22) 0%,rgba(22,23,34,.82) 100%);backdrop-filter:blur(22px) saturate(185%);-webkit-backdrop-filter:blur(22px) saturate(185%);box-shadow:0 10px 24px -6px rgba(0,0,0,.48),inset 0 1.5px 2px rgba(255,255,255,.48);display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s ease}
-.fm-bar:hover{transform:scale(1.08);box-shadow:0 12px 26px -6px var(--fm-accent-glow),inset 0 1.5px 2px rgba(255,255,255,.68)}
-.fm-btn-action{width:36px;height:36px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:999px;color:#f6f6fb;padding:0;transition:transform .16s ease}
-.fm-btn-action:hover{background:var(--fm-accent-dim)}
+.fm-bar{position:relative;overflow:hidden;width:38px;height:38px;border:1px solid rgba(255,255,255,.76);border-radius:999px;background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.9) 0%,var(--fm-accent-dim) 45%,var(--fm-accent) 100%);box-shadow:0 8px 20px -4px var(--fm-accent-glow),inset 0 2px 3px rgba(255,255,255,.92),inset 0 -3px 6px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s ease}
+.fm-bar::before{content:'';position:absolute;top:2px;left:5px;right:5px;height:44%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.04) 100%);pointer-events:none}
+.fm-bar:hover{transform:scale(1.09) translateY(-1px);box-shadow:0 12px 26px -4px var(--fm-accent-glow),inset 0 2px 3px rgba(255,255,255,.96)}
+.fm-btn-action{position:relative;z-index:1;width:36px;height:36px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:999px;color:#fff;padding:0;transition:transform .16s ease}
+.fm-btn-action:hover{background:rgba(255,255,255,.14)}
 .fm-btn-action:active{transform:scale(.92)}
-.fm-logo-badge{display:block;font:800 16px/1 -apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',sans-serif;letter-spacing:-0.05em;color:#f6f6fb;white-space:nowrap}
-.fm-logo-dot{color:var(--fm-accent);text-shadow:0 0 8px var(--fm-accent-glow)}
+.fm-logo-badge{display:flex;align-items:center;justify-content:center;position:relative;z-index:1;width:19px;height:19px;pointer-events:none}
 .fm-title{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .fm-arrow-btn{display:none}
 .fm-menu{display:none;margin-top:8px;width:204px;max-width:calc(100vw - 24px);max-height:min(360px,calc(100vh - 76px));overflow-y:auto;border:1px solid var(--fm-line);border-radius:22px;background:var(--fm-panel);backdrop-filter:blur(24px) saturate(185%);-webkit-backdrop-filter:blur(24px) saturate(185%);color:var(--fm-text);padding:7px;box-shadow:0 18px 42px -10px rgba(0,0,0,.45),inset 0 1px 1px rgba(255,255,255,.24)}
@@ -249,8 +249,7 @@
 .fm-sub-code{font-size:10px;color:var(--fm-muted)}
 .fm-no-subs{padding:10px 10px;font-size:11px;color:var(--fm-muted)}
 .fm-no-subs-hint{font-size:10px;margin-top:6px}
-.fm-success{border-color:#22c55e}
-.fm-success .fm-logo-dot{color:#22c55e}
+.fm-bar.fm-success,.fm-success{border-color:rgba(255,255,255,.85);background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.88) 0%,rgba(34,197,94,.42) 45%,#16a34a 100%);box-shadow:0 10px 24px -4px rgba(34,197,94,.5),inset 0 2px 3px rgba(255,255,255,.92)}
 button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.fm-wrap,.fm-bar,.fm-item,.fm-sub-item{transition:none}.fm-wrap.fm-open .fm-menu{animation:none}}
 
@@ -630,11 +629,25 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
 
       const logoBadge = document.createElement('div');
       logoBadge.className = 'fm-logo-badge';
-      logoBadge.textContent = 'fm';
-      const logoDot = document.createElement('span');
-      logoDot.className = 'fm-logo-dot';
-      logoDot.textContent = '.';
-      logoBadge.appendChild(logoDot);
+      const svgLogo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgLogo.setAttribute('width', '19');
+      svgLogo.setAttribute('height', '19');
+      svgLogo.setAttribute('viewBox', '0 0 24 24');
+      svgLogo.setAttribute('fill', 'none');
+      const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p1.setAttribute('d', 'M12 4.2V14.6M12 14.6L7.6 10.2M12 14.6L16.4 10.2');
+      p1.setAttribute('stroke', '#FFFFFF');
+      p1.setAttribute('stroke-width', '2.5');
+      p1.setAttribute('stroke-linecap', 'round');
+      p1.setAttribute('stroke-linejoin', 'round');
+      const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p2.setAttribute('d', 'M6.8 18.6H17.2');
+      p2.setAttribute('stroke', '#FFFFFF');
+      p2.setAttribute('stroke-width', '2.5');
+      p2.setAttribute('stroke-linecap', 'round');
+      svgLogo.appendChild(p1);
+      svgLogo.appendChild(p2);
+      logoBadge.appendChild(svgLogo);
 
       statusText = document.createElement('span');
       statusText.className = 'fm-title';

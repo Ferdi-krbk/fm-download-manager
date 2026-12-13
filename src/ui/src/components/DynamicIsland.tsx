@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronUp, Gauge, Pause, Play } from 'lucide-react';
 import type { CopyDict } from '../lib/i18n';
@@ -273,16 +273,15 @@ export function DynamicIsland({
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!dragStateRef.current.dragging) {
       dragStateRef.current.lastCommittedMb = limitMb;
       setDisplayMb(limitMb);
-      if (expanded) {
-        const id = requestAnimationFrame(() => applyVisualRatio(limitMb / 50, false));
-        return () => cancelAnimationFrame(id);
+      if (mountPanel) {
+        applyVisualRatio(limitMb / 50, false);
       }
     }
-  }, [limitMb, expanded]);
+  }, [limitMb, mountPanel, expanded]);
 
   const updateSliderFromClientX = (clientX: number, dragging: boolean) => {
     const track = trackRef.current;

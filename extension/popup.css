@@ -1124,12 +1124,24 @@ html,
 body {
   margin: 0;
   padding: 0;
-  width: 320px;
+  width: 284px;
   background: transparent;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "FM Inter", sans-serif;
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: light-dark(rgba(17, 17, 28, 0.16), rgba(255, 255, 255, 0.2));
+  border-radius: 999px;
 }
 #fm-flow {
-  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "FM Inter", sans-serif;
+  padding: 6px;
+  font: 11.5px/1.35 "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   background: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--f-accent) 16%, transparent), transparent 55%),
     radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.14), transparent 55%),
     light-dark(#f2f4fb, #0e0f16);
@@ -1147,8 +1159,13 @@ body {
   box-shadow: inset 0 1px 1px light-dark(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.18));
 }
 #fm-flow .f-popup-head {
-  padding: 14px 16px;
+  padding: 9px 12px;
+  gap: 9px;
   border-bottom: 1px solid light-dark(rgba(17, 17, 28, 0.07), rgba(255, 255, 255, 0.09));
+}
+#fm-flow .f-popup-head strong {
+  font-size: 12.5px;
+  font-weight: 600;
 }
 #fm-flow .f-logo-live {
   display: inline-flex;
@@ -1181,20 +1198,40 @@ body {
   text-shadow: 0 0 8px color-mix(in srgb, var(--f-accent) 65%, transparent);
 }
 #fm-flow .f-popup-head button {
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border-radius: 999px;
   border: 1px solid light-dark(rgba(17, 17, 28, 0.08), rgba(255, 255, 255, 0.12));
   background: light-dark(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.07));
 }
 #fm-flow .f-popup-state {
-  padding: 9px 16px;
+  padding: 6px 12px;
   background: light-dark(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.035));
   border-bottom: 1px solid light-dark(rgba(17, 17, 28, 0.06), rgba(255, 255, 255, 0.07));
 }
 #fm-flow .f-popup-body {
-  padding: 16px 16px 12px;
+  padding: 10px 12px;
+}
+#fm-flow .f-eyebrow {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  margin: 0 0 2px;
+}
+#fm-flow #pageTitle {
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#fm-flow .f-popup-meta {
+  font-size: 10.5px;
+  margin: 0 0 8px;
 }
 #fm-flow svg {
   width: 16px;
@@ -1214,8 +1251,10 @@ body {
   box-shadow: 0 6px 16px -6px light-dark(rgba(17, 17, 28, 0.14), rgba(0, 0, 0, 0.45)), inset 0 1px 1px light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.18));
 }
 #fm-flow button.f-capture {
-  border-radius: 22px;
-  padding: 10px 12px;
+  border-radius: 999px;
+  padding: 6.5px 10px;
+  gap: 9px;
+  margin-bottom: 6px;
   background: light-dark(rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.055));
   border: 1px solid light-dark(rgba(17, 17, 28, 0.08), rgba(255, 255, 255, 0.1));
   box-shadow: inset 0 1px 1px light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.08));
@@ -1226,15 +1265,20 @@ body {
   box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--f-accent) 42%, transparent);
 }
 #fm-flow .f-capture .f-fileicon {
-  height: 32px;
-  width: 32px;
+  height: 26px;
+  width: 26px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--f-accent) 15%, transparent);
   color: var(--f-accent);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
+#fm-flow .f-capture .f-fileicon svg {
+  width: 14px;
+  height: 14px;
+}
 #fm-flow button.f-send {
-  height: 38px;
+  height: 32px;
+  margin-top: 6px;
   border-radius: 999px;
   font-weight: 600;
   background: var(--f-accent);
@@ -1243,9 +1287,9 @@ body {
   box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--f-accent) 55%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.36);
 }
 #fm-flow button.f-page-send {
-  height: 32px;
+  height: 28px;
   border-radius: 999px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 #fm-flow .f-modegroup {
   border-radius: 999px;
@@ -1259,17 +1303,24 @@ body {
 }
 #settingsPanel,
 #notice {
-  padding: 16px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--f-line);
   background: light-dark(rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.04));
-  font-size: 11px;
+  font-size: 10.5px;
+}
+#notice p {
+  margin: 0;
 }
 #notice input {
   width: 100%;
-  margin: 10px 0;
+  margin: 6px 0;
+  padding: 5px 11px;
+  font-size: 11px;
 }
 #notice button {
-  margin-top: 10px;
+  margin-top: 4px;
+  padding: 5px 14px;
+  font-size: 11px;
 }
 .settings-head,
 .setting-row {
@@ -1340,9 +1391,9 @@ body {
   font-size: 11px;
 }
 #transferList > div {
-  padding: 10px 12px;
-  margin-bottom: 6px;
-  border-radius: 18px;
+  padding: 7px 11px;
+  margin-bottom: 5px;
+  border-radius: 999px;
   background: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.04));
   border: 1px solid var(--f-line);
 }
@@ -1371,13 +1422,19 @@ button:disabled {
 #fm-flow .f-popup-head small,
 #fm-flow .f-popup-state,
 #fm-flow .f-capture small,
-#fm-flow button.f-page-send,
-#fm-flow .f-popup footer {
-  font-size: 11px;
+#fm-flow button.f-page-send {
+  font-size: 10px;
 }
-#fm-flow .f-capture strong,
+#fm-flow .f-popup footer {
+  padding: 7px 12px;
+  font-size: 10px;
+}
+#fm-flow .f-capture strong {
+  font-size: 11.5px;
+  font-weight: 600;
+}
 #fm-flow button.f-send {
-  font-size: 13px;
+  font-size: 11.5px;
 }
 #fm-flow button,
 #fm-flow input,
@@ -1422,8 +1479,8 @@ button:disabled {
 }
 #fm-flow .f-orb-logo {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;

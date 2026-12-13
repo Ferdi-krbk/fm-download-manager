@@ -1103,22 +1103,40 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const app = raw && raw.paired ? await ping(settings) : null;
           const cached = app ? null : (await api.storage.local.get('captureExtensions')).captureExtensions;
           const sTheme = await api.storage.local.get(['accentColor', 'language', 'themeMode']);
+          const liveAccent = (raw && raw.accentColor) || sTheme.accentColor || '#7C5CFF';
+          const liveLang = (raw && raw.language) || sTheme.language || 'tr';
+          const liveTheme = (raw && raw.themeMode) || sTheme.themeMode || 'dark';
+          const syncUpdates = {};
+          if (raw?.accentColor && raw.accentColor !== sTheme.accentColor) syncUpdates.accentColor = raw.accentColor;
+          if (raw?.language && raw.language !== sTheme.language) syncUpdates.language = raw.language;
+          if (raw?.themeMode && raw.themeMode !== sTheme.themeMode) syncUpdates.themeMode = raw.themeMode;
+          if (Object.keys(syncUpdates).length) await api.storage.local.set(syncUpdates);
           sendResponse({
             online: !!app, reachable: !!raw, paired: !!(raw && raw.paired), rawApp: raw,
             app, settings, clickIntercept: !api.downloads?.onDeterminingFilename && !api.downloads?.onCreated, isSafari: IS_SAFARI,
             canLaunch: !!api.runtime.sendNativeMessage, captureExtensions: (app && app.captureExtensions) || cached || [],
-            accentColor: (raw && raw.accentColor) || sTheme.accentColor || '#E50914',
-            language: (raw && raw.language) || sTheme.language || 'tr',
-            themeMode: (raw && raw.themeMode) || sTheme.themeMode || 'dark',
+            accentColor: liveAccent,
+            language: liveLang,
+            themeMode: liveTheme,
           });
           break;
         }
         case 'getAppConfig': {
+          const settings = await getSettings();
+          const raw = await pingRaw(settings);
           const s = await api.storage.local.get(['accentColor', 'language', 'themeMode']);
+          const accentColor = (raw && raw.accentColor) || s.accentColor || '#7C5CFF';
+          const language = (raw && raw.language) || s.language || 'tr';
+          const themeMode = (raw && raw.themeMode) || s.themeMode || 'dark';
+          const syncUpdates = {};
+          if (raw?.accentColor && raw.accentColor !== s.accentColor) syncUpdates.accentColor = raw.accentColor;
+          if (raw?.language && raw.language !== s.language) syncUpdates.language = raw.language;
+          if (raw?.themeMode && raw.themeMode !== s.themeMode) syncUpdates.themeMode = raw.themeMode;
+          if (Object.keys(syncUpdates).length) await api.storage.local.set(syncUpdates);
           sendResponse({
-            accentColor: s.accentColor || '#E50914',
-            language: s.language || 'tr',
-            themeMode: s.themeMode || 'dark'
+            accentColor,
+            language,
+            themeMode
           });
           break;
         }

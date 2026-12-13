@@ -42,7 +42,7 @@
   let subsListEl = null;
   // Bilingual dictionary & dynamic theme support
   let currentLang = 'tr';
-  let currentAccent = '#FF2E93';
+  let currentAccent = '#7C5CFF';
   let currentThemeMode = 'dark';
 
   const I18N = {
@@ -94,9 +94,9 @@
   }
 
   function hexToRgba(hex, alpha) {
-    hex = (hex || '#FF2E93').replace('#', '');
+    hex = (hex || '#7C5CFF').replace('#', '');
     if (hex.length === 3) hex = hex.split('').map(ch => ch + ch).join('');
-    const num = parseInt(hex, 16) || 0xFF2E93;
+    const num = parseInt(hex, 16) || 0x7C5CFF;
     const r = (num >> 16) & 255;
     const g = (num >> 8) & 255;
     const b = num & 255;
@@ -104,9 +104,9 @@
   }
 
   function lightenHex(hex, amt = 25) {
-    hex = (hex || '#FF2E93').replace('#', '');
+    hex = (hex || '#7C5CFF').replace('#', '');
     if (hex.length === 3) hex = hex.split('').map(ch => ch + ch).join('');
-    const num = parseInt(hex, 16) || 0xFF2E93;
+    const num = parseInt(hex, 16) || 0x7C5CFF;
     const r = Math.min(255, ((num >> 16) & 255) + amt);
     const g = Math.min(255, ((num >> 8) & 255) + amt);
     const b = Math.min(255, (num & 255) + amt);
@@ -188,6 +188,13 @@
   } catch {}
 
 
+  try {
+    api.runtime?.sendMessage?.({ type: 'getAppConfig' }, (res) => {
+      if (api.runtime?.lastError) return;
+      if (res) applyTheme(res.accentColor, res.language, res.themeMode);
+    });
+  } catch {}
+
   // Dismissal tracking state (per-view in-memory, resets on new video/navigation/reload)
   let isDismissedForPage = false;
   let lastTrackedUrl = location.href;
@@ -215,18 +222,18 @@
   }
 
   const barStyles = `
-:host{--fm-accent:#ff2e93;--fm-panel:rgba(28,30,44,.84);--fm-text:#f6f6fb;--fm-muted:#a9a9be;--fm-line:rgba(255,255,255,.16);--fm-hover:rgba(255,255,255,.12);--fm-accent-dim:rgba(255,46,147,.18);--fm-accent-glow:rgba(255,46,147,.42)}
+:host{--fm-accent:#7c5cff;--fm-panel:rgba(28,30,44,.84);--fm-text:#f6f6fb;--fm-muted:#a9a9be;--fm-line:rgba(255,255,255,.16);--fm-hover:rgba(255,255,255,.12);--fm-accent-dim:rgba(124,92,255,.18);--fm-accent-glow:rgba(124,92,255,.42)}
 :host(.fm-light){--fm-panel:rgba(255,255,255,.86);--fm-text:#111118;--fm-muted:#5c5c6c;--fm-line:rgba(17,17,28,.12);--fm-hover:rgba(17,17,28,.07)}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI Variable","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-weight:500;letter-spacing:-0.01em}
 .fm-wrap{position:absolute;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none;opacity:0;transform:translateX(-100%);transition:opacity .16s ease}
 .fm-wrap.fm-visible{opacity:1;pointer-events:auto}
-.fm-bar{position:relative;overflow:hidden;width:34px;height:34px;border:1px solid rgba(255,255,255,.78);border-radius:999px;background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.88) 0%,color-mix(in srgb,var(--fm-accent) 28%,transparent) 52%,color-mix(in srgb,var(--fm-accent) 76%,transparent) 100%),rgba(18,22,36,.78);box-shadow:0 6px 16px -4px var(--fm-accent-glow),inset 0 2px 3px rgba(255,255,255,.92),inset 0 -3px 6px color-mix(in srgb,var(--fm-accent) 36%,transparent);display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s ease}
-.fm-bar::before{content:'';position:absolute;top:2px;left:4.5px;right:4.5px;height:44%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.74) 0%,rgba(255,255,255,.04) 100%);pointer-events:none}
+.fm-bar{position:relative;overflow:hidden;width:28px;height:28px;border:1px solid rgba(255,255,255,.78);border-radius:999px;background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.88) 0%,color-mix(in srgb,var(--fm-accent) 28%,transparent) 52%,color-mix(in srgb,var(--fm-accent) 76%,transparent) 100%),rgba(18,22,36,.78);box-shadow:0 6px 16px -4px var(--fm-accent-glow),inset 0 2px 3px rgba(255,255,255,.92),inset 0 -3px 6px color-mix(in srgb,var(--fm-accent) 36%,transparent);display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s ease}
+.fm-bar::before{content:'';position:absolute;top:1.5px;left:3.5px;right:3.5px;height:44%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.74) 0%,rgba(255,255,255,.04) 100%);pointer-events:none}
 .fm-bar:hover{transform:scale(1.09) translateY(-1px);box-shadow:0 10px 22px -4px var(--fm-accent-glow),inset 0 2px 3px rgba(255,255,255,.96)}
-.fm-btn-action{position:relative;z-index:1;width:32px;height:32px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:999px;color:#fff;padding:0;transition:transform .16s ease}
+.fm-btn-action{position:relative;z-index:1;width:26px;height:26px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:999px;color:#fff;padding:0;transition:transform .16s ease}
 .fm-btn-action:hover{background:rgba(255,255,255,.14)}
 .fm-btn-action:active{transform:scale(.92)}
-.fm-logo-badge{display:flex;align-items:center;justify-content:center;position:relative;z-index:1;width:18px;height:18px;pointer-events:none}
+.fm-logo-badge{display:flex;align-items:center;justify-content:center;position:relative;z-index:1;width:14px;height:14px;pointer-events:none}
 .fm-title{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .fm-arrow-btn{display:none}
 .fm-menu{display:none;margin-top:6px;width:172px;max-width:calc(100vw - 24px);max-height:min(320px,calc(100vh - 76px));overflow-y:auto;border:1px solid var(--fm-line);border-radius:22px;background:var(--fm-panel);backdrop-filter:blur(24px) saturate(185%);-webkit-backdrop-filter:blur(24px) saturate(185%);color:var(--fm-text);padding:5px;box-shadow:0 16px 36px -10px rgba(0,0,0,.45),inset 0 1px 1px rgba(255,255,255,.24)}
@@ -630,8 +637,8 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
       const logoBadge = document.createElement('div');
       logoBadge.className = 'fm-logo-badge';
       const svgLogo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svgLogo.setAttribute('width', '18');
-      svgLogo.setAttribute('height', '18');
+      svgLogo.setAttribute('width', '14');
+      svgLogo.setAttribute('height', '14');
       svgLogo.setAttribute('viewBox', '0 0 24 24');
       svgLogo.setAttribute('fill', 'none');
       const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');

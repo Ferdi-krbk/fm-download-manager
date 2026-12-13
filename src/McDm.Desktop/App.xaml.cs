@@ -1,0 +1,240 @@
+using System.Drawing;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using McDm.Core;
+using Microsoft.Win32;
+using Forms = System.Windows.Forms;
+
+namespace McDm.Desktop;
+
+public partial class App : System.Windows.Application
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunValue = "FMDownloadManagerNext";
+    private const string ShowEventName = @"Local\FMDownloadManager.Next.Show";
+
+    private Mutex? _singleInstance;
+    private EventWaitHandle? _showEvent;
+    private Forms.NotifyIcon? _tray;
+    private DownloadManager? _manager;
+    private TorrentDownloader? _torrentEngine;
+    private BridgeServer? _bridge;
+    private DesktopSettings? _settings;
+    private WebHostWindow? _window;
+    private DispatcherTimer? _trayTimer;
+    private DispatcherTimer? _schedulerTimer;
+    private bool _schedulerWasInWindow;
+    private bool _quitting;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        if (e.Args.Length == 3 && e.Args[0] == "--antivirus-provider")
+        {
+            Shutdown(WindowsAntivirus.RunProviderWorker(e.Args[1], e.Args[2]));
+            return;
+        }
+        if (e.Args.Length == 2 && e.Args[0] == "--antivirus-file")
+        {
+            Shutdown(WindowsAntivirus.RunWorker(e.Args[1]));
+            return;
+        }
+
+        bool standalone = e.Args.Contains("--standalone");
+        if (!standalone)
+        {
+            _singleInstance = new Mutex(true, @"Local\FMDownloadManager.Next", out bool first);
+            if (!first)
+            {
+                try { using var ev = EventWaitHandle.OpenExisting(ShowEventName); ev.Set(); } catch { }
+                Shutdown();
+                return;
+            }
+
+            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+            new Thread(() =>
+            {
+                while (!_quitting)
+                {
+                    _showEvent.WaitOne();
+                    if (_quitting) return;
+                    Dispatcher.BeginInvoke(ShowWindow);
+                }
+            }) { IsBackground = true, Name = "NextInstanceSignal" }.Start();
+        }
+
+        _settings = DesktopSettings.Load();
+        var data = AppPaths.DataDirectory;
+        var tokenStore = new TokenStore(Path.Combine(data, "bridge.token"));
+        var toolPaths = new ToolPaths();
+
+        var videoEngine = new VideoDownloader(
+            ytDlp: () => toolPaths.YtDlpPath is { } p ? new ToolLauncher(p) : null,
+            ffmpeg: () => toolPaths.FfmpegPath,
+            options: () => new VideoOptions
+            {
+                Container = _settings.PreferredVideoFormat,
+                MaxHeight = _settings.MaxVideoResolution,
+                SpeedLimitBytes = _manager != null ? _manager.SpeedLimiter.BytesPerSecond : (long)_settings.SpeedLimitKbps * 1024L,
+            });
+
+        _torrentEngine = new TorrentDownloader(() => _manager != null ? _manager.SpeedLimiter.BytesPerSecond : (long)_settings.SpeedLimitKbps * 1024L);
+        _manager = new DownloadManager(
+            data,
+            downloadDirectory: _settings.DownloadDirectory,
+            uiContext: new DispatcherSynchronizationContext(Dispatcher),
+            videoEngine: videoEngine,
+            torrentEngine: _torrentEngine)
+        {
+            DefaultConnections = _settings.ConnectionsPerDownload,
+            MaxConcurrentDownloads = _settings.MaxConcurrentDownloads,
+            AutoCategorizeSubfolders = _settings.AutoCategorizeSubfolders,
+            VirusScanEnabled = _settings.VirusScanEnabled,
+            CustomAntivirusPath = _settings.CustomAntivirusPath,
+            CustomAntivirusArgs = _settings.CustomAntivirusArgs,
+        };
+
+        if (_settings.SpeedLimitKbps > 0)
+            _manager.SpeedLimiter.BytesPerSecond = (long)_settings.SpeedLimitKbps * 1024;
+
+        var hooks = new BridgeHooks
+        {
+            YtDlpAvailable = () => toolPaths.YtDlpAvailable,
+            CaptureExtensions = () => (_settings.CapturedExtensions ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            MinCaptureSizeMB = () => _settings.MinCaptureSizeMb,
+            AccentColor = () => _settings.AccentColor,
+            Language = () => _settings.Language,
+            ThemeMode = () => _settings.AppTheme,
+        };
+
+        _bridge = new BridgeServer(_manager, tokenStore, hooks);
+        try { await _bridge.StartAsync(); } catch { }
+
+        int bridgePort = _bridge.Port > 0 ? _bridge.Port : BridgeServer.DefaultPort;
+        _window = new WebHostWindow(_manager, _settings, bridgePort);
+        BuildTray();
+        StartTrayUpdater();
+        StartScheduler();
+
+        if (!e.Args.Contains("--background"))
+            _window.Show();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(4000);
+                var info = await UpdateChecker.CheckAsync();
+                if (info is { HasUpdate: true })
+                    await Dispatcher.InvokeAsync(() => _window?.NotifyUpdate(info));
+            }
+            catch { }
+        });
+    }
+
+    private void BuildTray()
+    {
+        var menu = new Forms.ContextMenuStrip { ShowImageMargin = false };
+        menu.Items.Add("Open FM Download Manager", null, (_, _) => ShowWindow());
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Quit", null, (_, _) => Quit());
+
+        Icon icon = SystemIcons.Application;
+        try
+        {
+            var sri = GetResourceStream(new Uri("pack://application:,,,/Resources/app.ico"));
+            if (sri?.Stream != null) icon = new Icon(sri.Stream, 32, 32);
+        }
+        catch { }
+
+        _tray = new Forms.NotifyIcon
+        {
+            Icon = icon,
+            Text = "FM Download Manager",
+            Visible = true,
+            ContextMenuStrip = menu,
+        };
+        _tray.DoubleClick += (_, _) => ShowWindow();
+    }
+
+    private void StartTrayUpdater()
+    {
+        _trayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _trayTimer.Tick += (_, _) =>
+        {
+            if (_tray == null || _manager == null) return;
+            int active = _manager.Items.Count(i => i.Status == DownloadStatus.Downloading);
+            string text = active > 0 ? $"FM Download Manager ({active} active)" : "FM Download Manager";
+            if (text.Length > 63) text = text[..63];
+            _tray.Text = text;
+        };
+        _trayTimer.Start();
+    }
+
+    private void StartScheduler()
+    {
+        _schedulerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        _schedulerTimer.Tick += (_, _) => CheckScheduler();
+        _schedulerTimer.Start();
+        CheckScheduler();
+    }
+
+    private void CheckScheduler()
+    {
+        if (_settings == null || !_settings.SchedulerEnabled || _manager == null)
+        {
+            _schedulerWasInWindow = false;
+            return;
+        }
+        if (!TimeOnly.TryParse(_settings.SchedulerStartTime, out var start) ||
+            !TimeOnly.TryParse(_settings.SchedulerStopTime, out var stop))
+            return;
+
+        var now = TimeOnly.FromDateTime(DateTime.Now);
+        bool inWindow = start <= stop ? (now >= start && now < stop) : (now >= start || now < stop);
+
+        if (inWindow && !_schedulerWasInWindow)
+        {
+            _schedulerWasInWindow = true;
+            if (_settings.SchedulerAutoResume) _manager.ResumeAll();
+        }
+        else if (!inWindow && _schedulerWasInWindow)
+        {
+            _schedulerWasInWindow = false;
+            if (_settings.SchedulerAutoPause) _manager.PauseAll();
+        }
+    }
+
+    private void ShowWindow()
+    {
+        if (_quitting || _window == null) return;
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    private async void Quit()
+    {
+        if (_quitting) return;
+        _quitting = true;
+        _showEvent?.Set();
+        _trayTimer?.Stop();
+        _schedulerTimer?.Stop();
+        if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+        if (_manager != null) await _manager.DisposeAsync();
+        _torrentEngine?.Dispose();
+        if (_bridge != null) await _bridge.DisposeAsync();
+        _window?.AllowClose();
+        Shutdown();
+    }
+
+    public static void SetStartup(bool on)
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+        if (k == null) return;
+        if (on) k.SetValue(RunValue, $"\"{Environment.ProcessPath}\" --background");
+        else k.DeleteValue(RunValue, throwOnMissingValue: false);
+    }
+}

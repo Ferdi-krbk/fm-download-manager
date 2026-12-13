@@ -1,0 +1,395 @@
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  ExternalLink,
+  FolderOpen,
+  Pause,
+  Play,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import type { CopyDict } from '../lib/i18n';
+import type { DownloadItemDto } from '../lib/types';
+import { extractHost, formatBytes, formatEta, formatSpeed } from '../lib/format';
+import { FileGlyph } from './FileGlyph';
+
+interface Props {
+  item: DownloadItemDto;
+  index?: number;
+  expanded: boolean;
+  isTr: boolean;
+  copy: CopyDict;
+  onToggleExpand: (id: string) => void;
+  onPause: (id: string) => void;
+  onResume: (id: string) => void;
+  onOpenFile: (id: string) => void;
+  onOpenFolder: (id: string) => void;
+  onScan: (id: string) => void;
+  onRemove: (id: string, deleteFile: boolean) => void;
+}
+
+export function LiquidDownloadRow({
+  item,
+  index = 0,
+  expanded,
+  isTr,
+  copy,
+  onToggleExpand,
+  onPause,
+  onResume,
+  onOpenFile,
+  onOpenFolder,
+  onScan,
+  onRemove,
+}: Props) {
+  const [copied, setCopied] = useState(false);
+
+  const isDownloading = item.status === 'Downloading';
+  const isCompleted = item.status === 'Completed';
+  const isPaused = item.status === 'Paused';
+  const isFailed = item.status === 'Failed';
+  const isQueued = item.status === 'Queued';
+
+  const canPause = isDownloading || isQueued;
+  const canResume = isPaused || isFailed;
+  const pct = Math.round(Math.max(0, Math.min(1, item.progress)) * 100);
+  const host = extractHost(item.url);
+
+  const liquidBackground = isFailed
+    ? 'linear-gradient(90deg, rgba(239,68,68,0.06) 0%, rgba(239,68,68,0.18) 100%)'
+    : isPaused
+      ? 'linear-gradient(90deg, rgba(130,130,145,0.05) 0%, rgba(130,130,145,0.14) 100%)'
+      : 'linear-gradient(90deg, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.04) 0%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.17) 100%)';
+
+  const meniscusColor = isFailed ? 'var(--danger)' : isPaused ? 'var(--ink-3)' : 'var(--accent)';
+
+  const subtitle = isCompleted
+    ? `${formatBytes(item.totalBytes)} · ${copy.statusCompleted}`
+    : isFailed
+      ? item.error || copy.statusFailed
+      : `${pct}% · ${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}`;
+
+  const handleCopy = async () => {
+    if (!item.url) return;
+    try {
+      await navigator.clipboard.writeText(item.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 16, scale: 0.975 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, x: 28, scale: 0.96, transition: { duration: 0.18 } }}
+      whileHover={{ scale: 1.006 }}
+      transition={{
+        type: 'spring',
+        stiffness: 400,
+        damping: 30,
+        delay: Math.min(index * 0.045, 0.25),
+      }}
+      className="group relative rounded-[22px] overflow-hidden transition-shadow"
+      style={{
+        background: isCompleted && !expanded ? 'transparent' : 'var(--surface-tint)',
+        boxShadow: expanded
+          ? 'var(--shadow-card), 0 0 0 1.5px var(--accent-ring)'
+          : isCompleted
+            ? 'none'
+            : '0 0 0 1px var(--border)',
+      }}
+    >
+      {/* Silky Left-to-Right Liquid Progress Wash (non-completed items) */}
+      {!isCompleted && pct > 0 && (
+        <motion.div
+          className={`absolute inset-y-0 left-0 pointer-events-none overflow-hidden ${isDownloading ? 'liquid-shimmer' : ''}`}
+          initial={false}
+          animate={{ width: `${pct}%` }}
+          transition={{ type: 'spring', stiffness: 210, damping: 28 }}
+          style={{ background: liquidBackground }}
+        >
+          {/* Glowing vertical meniscus edge + soft radial aura */}
+          {pct < 100 && (
+            <div
+              className="absolute right-0 inset-y-0 w-[2.5px]"
+              style={{
+                background: meniscusColor,
+                boxShadow: isDownloading
+                  ? `0 0 14px 2px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45)`
+                  : 'none',
+              }}
+            />
+          )}
+        </motion.div>
+      )}
+
+      {/* Main Row */}
+      <div
+        onClick={() => onToggleExpand(item.id)}
+        onDoubleClick={() => {
+          if (isCompleted) onOpenFile(item.id);
+        }}
+        className={`relative z-10 px-4 py-3 flex items-center gap-3.5 cursor-pointer rounded-[22px] transition-colors ${
+          isCompleted ? 'hover:bg-[var(--surface-hover)]' : ''
+        }`}
+      >
+        <div className="transition-transform duration-200 ease-out group-hover:scale-105 group-hover:-rotate-3">
+          <FileGlyph item={item} />
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="text-[14px] font-semibold tracking-tight truncate" style={{ color: 'var(--ink)' }}>
+            {item.displayName}
+          </div>
+          <div
+            className="text-[12px] tabular-nums truncate mt-0.5"
+            style={{ color: isFailed ? 'var(--danger)' : 'var(--ink-2)' }}
+          >
+            {subtitle}
+            {item.stage && !isCompleted ? ` · ${item.stage}` : ''}
+          </div>
+        </div>
+
+        {/* Hover Quick Controls */}
+        <div
+          className="flex items-center gap-1 opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {canPause && (
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.88 }}
+              onClick={() => onPause(item.id)}
+              title={copy.pause}
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+              style={{ color: 'var(--ink)' }}
+            >
+              <Pause size={13.5} />
+            </motion.button>
+          )}
+          {canResume && (
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.88 }}
+              onClick={() => onResume(item.id)}
+              title={copy.resume}
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+              style={{ color: 'var(--accent)' }}
+            >
+              <Play size={13.5} />
+            </motion.button>
+          )}
+          {isCompleted && (
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.88 }}
+              onClick={() => onOpenFile(item.id)}
+              title={copy.openFile}
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+              style={{ color: 'var(--ink)' }}
+            >
+              <ExternalLink size={13.5} />
+            </motion.button>
+          )}
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.88 }}
+            onClick={() => onOpenFolder(item.id)}
+            title={copy.openFolder}
+            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+            style={{ color: 'var(--ink)' }}
+          >
+            <FolderOpen size={13.5} />
+          </motion.button>
+        </div>
+
+        {/* Right Telemetry / Status Badge */}
+        <div className="shrink-0 text-right min-w-[82px]">
+          {isDownloading ? (
+            <div>
+              <div className="tabular-nums text-[13.5px] font-semibold" style={{ color: 'var(--ink)' }}>
+                {formatSpeed(item.speed)}
+              </div>
+              <div className="tabular-nums text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
+                {formatEta(item.etaSeconds, isTr, item.isTotalEstimated)} {copy.left}
+              </div>
+            </div>
+          ) : isCompleted ? (
+            <div className="flex justify-end">
+              <motion.span
+                initial={{ scale: 0.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                className="w-6 h-6 rounded-full inline-flex items-center justify-center text-white shadow-sm"
+                style={{ background: '#22C55E' }}
+              >
+                <Check size={13.5} strokeWidth={2.7} />
+              </motion.span>
+            </div>
+          ) : isFailed ? (
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap"
+              style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
+            >
+              <AlertCircle size={12} />
+              <span>{copy.statusFailed}</span>
+            </span>
+          ) : (
+            <span
+              className="inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap"
+              style={{ background: 'var(--surface-hover)', color: 'var(--ink-2)' }}
+            >
+              {isPaused ? copy.statusPaused : copy.statusQueued}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Things 3-style In-Place Expanded Detail Card */}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+            className="relative z-10 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <motion.div
+              initial={{ y: -6 }}
+              animate={{ y: 0 }}
+              exit={{ y: -4 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+              className="mx-4 mb-3.5 p-3.5 rounded-[18px] space-y-3"
+              style={{
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              {/* Crisp Oval Metadata Pills */}
+              <div className="flex flex-wrap items-center gap-2 text-[11.5px] tabular-nums">
+                {host && <MetaPill label={host} />}
+                <MetaPill label={`${copy.connections}: ${item.activeConnections}`} />
+                <MetaPill label={`${copy.resumable}: ${item.supportsRanges ? copy.yes : copy.no}`} />
+                {item.scanResult && <MetaPill label={`${copy.antivirus}: ${item.scanResult}`} accent />}
+              </div>
+
+              {/* URL + Save path */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11.5px]">
+                <div
+                  className="px-3 py-2 rounded-[12px] flex items-center justify-between gap-2 min-w-0"
+                  style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)' }}
+                >
+                  <span className="font-mono truncate select-text" style={{ color: 'var(--ink-2)' }}>
+                    {item.url}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="shrink-0 flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {copied ? <Check size={12} /> : <Copy size={12} />}
+                    <span>{copied ? copy.copied : copy.copyUrl}</span>
+                  </button>
+                </div>
+
+                <div
+                  className="px-3 py-2 rounded-[12px] font-mono truncate select-text"
+                  style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
+                  title={item.savePath || item.directory}
+                >
+                  {item.savePath || item.directory}
+                </div>
+              </div>
+
+              {/* Oval Action Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {canPause && (
+                    <OvalBtn icon={Pause} label={copy.pause} onClick={() => onPause(item.id)} />
+                  )}
+                  {canResume && (
+                    <OvalBtn icon={Play} label={copy.resume} onClick={() => onResume(item.id)} primary />
+                  )}
+                  {isCompleted && (
+                    <OvalBtn icon={ExternalLink} label={copy.openFile} onClick={() => onOpenFile(item.id)} primary />
+                  )}
+                  <OvalBtn icon={FolderOpen} label={copy.openFolder} onClick={() => onOpenFolder(item.id)} />
+                  {(isCompleted || isFailed) && item.savePath && (
+                    <OvalBtn icon={ShieldCheck} label={copy.scanNow} onClick={() => onScan(item.id)} />
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <OvalBtn icon={Trash2} label={copy.delete} onClick={() => onRemove(item.id, false)} />
+                  <OvalBtn icon={Trash2} label={copy.deleteWithFile} onClick={() => onRemove(item.id, true)} danger />
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+function MetaPill({ label, accent }: { label: string; accent?: boolean }) {
+  return (
+    <span
+      className="px-2.5 py-1 rounded-full font-medium whitespace-nowrap"
+      style={{
+        background: accent ? 'var(--emerald-soft)' : 'var(--surface-tint)',
+        color: accent ? 'var(--emerald)' : 'var(--ink-2)',
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
+function OvalBtn({
+  icon: Icon,
+  label,
+  onClick,
+  primary,
+  danger,
+}: {
+  icon: typeof Play;
+  label: string;
+  onClick: () => void;
+  primary?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <motion.button
+      type="button"
+      whileHover={{ scale: 1.03 }}
+      whileTap={{ scale: 0.94 }}
+      onClick={onClick}
+      className="h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+      style={
+        primary
+          ? { background: 'var(--accent)', color: 'var(--on-accent)' }
+          : danger
+            ? { background: 'var(--danger-soft)', color: 'var(--danger)' }
+            : { background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }
+      }
+    >
+      <Icon size={12.5} />
+      <span>{label}</span>
+    </motion.button>
+  );
+}

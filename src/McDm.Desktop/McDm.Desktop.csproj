@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>McDm.Desktop</RootNamespace>
+    <AssemblyName>FMDownloadManagerNext</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <UseAppHost>true</UseAppHost>
+    <ApplicationIcon>..\McDm.App\Resources\app.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="StableBuild" Value="6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\McDm.App\Resources\app.ico" Link="Resources\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\McDm.Core\McDm.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\ui\dist\**\*" Condition="Exists('..\ui\dist')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\..\Tools\**\*" Condition="Exists('..\..\Tools')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="Tools\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\..\extension\**\*" Exclude="..\..\extension\token.json" Condition="Exists('..\..\extension')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="extension\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\..\docs\EKLENTI_KURULUMU.html" Condition="Exists('..\..\docs\EKLENTI_KURULUMU.html')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="EKLENTI_KURULUMU.html" />
+  </ItemGroup>
+</Project>

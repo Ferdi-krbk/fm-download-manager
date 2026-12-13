@@ -14,3 +14,4 @@ publish/
 *.webm
 *.avi
 *.ts
+!src/ui/**/*.ts

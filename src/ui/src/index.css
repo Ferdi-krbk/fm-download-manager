@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f6fa;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-tint: rgba(17, 17, 24, 0.035);
+  --surface-hover: rgba(17, 17, 24, 0.055);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-outer: rgba(17, 17, 24, 0.07);
+  --border: rgba(17, 17, 24, 0.08);
+  --border-strong: rgba(17, 17, 24, 0.16);
+  --ink: #111116;
+  --ink-2: #5b5b66;
+  --ink-3: #8a8a96;
+
+  --accent: #ff2e93;
+  --accent-r: 255;
+  --accent-g: 46;
+  --accent-b: 147;
+  --accent-hover: #ff1485;
+  --accent-soft: rgba(255, 46, 147, 0.12);
+  --accent-ring: rgba(255, 46, 147, 0.28);
+  --on-accent: #ffffff;
+
+  --emerald: #10b981;
+  --emerald-soft: rgba(16, 185, 129, 0.14);
+  --amber: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.14);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+
+  --shadow-glass: 0 18px 44px -12px rgba(17, 17, 26, 0.16), 0 4px 14px -2px rgba(17, 17, 26, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-island: 0 16px 36px -8px rgba(10, 10, 18, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-card: 0 2px 10px -2px rgba(17, 17, 24, 0.05), 0 0 0 1px rgba(17, 17, 24, 0.05);
+}
+
+:root[data-theme="dark"] {
+  --bg: #0d0d12;
+  --bg-elevated: #16161d;
+  --surface: #181820;
+  --surface-tint: rgba(255, 255, 255, 0.045);
+  --surface-hover: rgba(255, 255, 255, 0.075);
+  --glass-bg: rgba(26, 26, 35, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-outer: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --ink: #f5f5f8;
+  --ink-2: #a0a0ae;
+  --ink-3: #6c6c7a;
+
+  --shadow-glass: 0 22px 48px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  --shadow-island: 0 18px 40px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "Inter", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.liquid-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid var(--glass-outer);
+  box-shadow: var(--shadow-glass);
+}
+
+/* Tactile thin pill scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-3);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+@keyframes liquid-shimmer {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.liquid-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  animation: liquid-shimmer 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.eq-bar {
+  transform-origin: center;
+  animation: eq-bar 0.95s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-shimmer::after,
+  .eq-bar {
+    animation: none;
+  }
+}
+
+:root[data-motion="off"] .liquid-shimmer::after,
+:root[data-motion="off"] .eq-bar {
+  animation: none;
+}

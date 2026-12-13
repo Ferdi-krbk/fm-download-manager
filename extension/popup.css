@@ -1126,7 +1126,8 @@ body {
   padding: 0;
   width: 284px;
   background: transparent;
-  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 ::-webkit-scrollbar {
   width: 4px;
@@ -1141,7 +1142,9 @@ body {
 }
 #fm-flow {
   padding: 0;
-  font: 11.5px/1.35 "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font: 500 12px/1.38 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.01em;
   background: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--f-accent) 16%, transparent), transparent 55%),
     radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.14), transparent 55%),
     light-dark(#f2f4fb, #0e0f16);
@@ -1292,21 +1295,33 @@ body {
   margin-top: 6px;
 }
 #fm-flow .f-modegroup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
   border-radius: 999px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
+  background: light-dark(rgba(17, 17, 28, 0.05), rgba(255, 255, 255, 0.06));
+  border: 1px solid light-dark(rgba(17, 17, 28, 0.07), rgba(255, 255, 255, 0.09));
 }
 #fm-flow .f-modegroup button {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
   border-radius: 999px;
 }
 #fm-flow .f-swatches {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
+  gap: 7px;
 }
 #settingsPanel,
 #notice {
-  padding: 10px 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--f-line);
   background: light-dark(rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.04));
-  font-size: 10.5px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 #notice p {
   margin: 0;
@@ -1328,11 +1343,20 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--f-text);
+}
+.settings-head strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--f-text);
 }
 .settings-head button {
   padding: 5px 10px !important;
-  font-size: 10px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
   border-radius: 999px !important;
 }
 #fm-flow input {
@@ -1344,40 +1368,105 @@ body {
   outline: none;
 }
 #fm-flow input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
   padding: 0;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
+  border: 1.5px solid light-dark(rgba(17, 17, 28, 0.16), rgba(255, 255, 255, 0.35));
+  background: transparent;
   overflow: hidden;
+  cursor: pointer;
+}
+#fm-flow input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#fm-flow input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 999px;
 }
 #fm-flow input[type="number"] {
   width: 72px;
 }
 #fm-flow .toggle {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 0;
-  color: var(--f-muted);
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  margin: 6px 0;
+  border-radius: 999px;
+  background: light-dark(rgba(17, 17, 28, 0.045), rgba(255, 255, 255, 0.055));
+  border: 1px solid light-dark(rgba(17, 17, 28, 0.06), rgba(255, 255, 255, 0.08));
+  color: var(--f-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
 }
-#fm-flow .toggle input {
-  accent-color: var(--f-accent);
-  margin-top: 4px;
+#fm-flow .toggle:hover {
+  background: light-dark(rgba(17, 17, 28, 0.075), rgba(255, 255, 255, 0.09));
+}
+#fm-flow .toggle input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid light-dark(rgba(17, 17, 28, 0.12), rgba(255, 255, 255, 0.16));
+  background: light-dark(rgba(17, 17, 28, 0.14), rgba(255, 255, 255, 0.16));
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+#fm-flow .toggle input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#fm-flow .toggle input[type="checkbox"]:checked {
+  background: var(--f-accent);
+  border-color: var(--f-accent);
+}
+#fm-flow .toggle input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
 }
 #fm-flow details {
-  margin-top: 16px;
+  margin-top: 10px;
   color: var(--f-muted);
 }
 #fm-flow details label {
-  margin-top: 12px;
+  margin-top: 10px;
 }
 #fm-flow summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: light-dark(rgba(17, 17, 28, 0.05), rgba(255, 255, 255, 0.06));
+  border: 1px solid light-dark(rgba(17, 17, 28, 0.07), rgba(255, 255, 255, 0.09));
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--f-text);
   cursor: pointer;
 }
 #fm-flow hr {
   border: 0;
   border-top: 1px solid var(--f-line);
-  margin: 16px 0;
+  margin: 10px 0;
 }
 #feedback {
   font-size: 11px;

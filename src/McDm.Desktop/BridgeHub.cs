@@ -31,6 +31,8 @@ public sealed class BridgeHub : IDisposable
     private DateTime _diskCheckedUtc = DateTime.MinValue;
     private UpdateInfo? _latestUpdate;
     private bool _disposed;
+    private bool _hadActive;
+    private int _lastStateFingerprint;
     private readonly object _saveLock = new();
     private CancellationTokenSource? _saveCts;
     private bool _saveDirty;
@@ -48,21 +50,57 @@ public sealed class BridgeHub : IDisposable
         _settings = settings;
         _bridgePort = bridgePort;
 
+        _lastStateFingerprint = ComputeStatusFingerprint();
+        _hadActive = _manager.Items.Any(i => i.Status is DownloadStatus.Downloading or DownloadStatus.Queued);
         _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _tickTimer.Tick += (_, _) =>
         {
-            if (_manager.Items.Any(i => i.Status == DownloadStatus.Downloading))
-                PushStateNow();
-            else if (_speedHistory[^1] > 0)
+            bool hasActive = _manager.Items.Any(i => i.Status is DownloadStatus.Downloading or DownloadStatus.Queued);
+            int sig = ComputeStatusFingerprint();
+            bool changed = hasActive || _hadActive || sig != _lastStateFingerprint;
+            if (!hasActive && _speedHistory[^1] > 0)
             {
                 Array.Copy(_speedHistory, 1, _speedHistory, 0, _speedHistory.Length - 1);
                 _speedHistory[^1] = 0;
-                PushStateNow();
+                changed = true;
             }
+            _hadActive = hasActive;
+            _lastStateFingerprint = sig;
+            if (changed)
+                PushStateNow();
         };
         _tickTimer.Start();
 
-        _manager.Items.CollectionChanged += (_, _) => _window.Dispatcher.BeginInvoke(PushStateNow);
+        _manager.Items.CollectionChanged += OnItemsCollectionChanged;
+        _manager.ItemCompleted += OnItemCompleted;
+    }
+
+    private void OnItemsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (!_disposed) _window.Dispatcher.BeginInvoke(PushStateNow);
+    }
+
+    private void OnItemCompleted(DownloadItem _)
+    {
+        if (!_disposed) _window.Dispatcher.BeginInvoke(PushStateNow);
+    }
+
+    private int ComputeStatusFingerprint()
+    {
+        var hc = new HashCode();
+        hc.Add(_manager.Items.Count);
+        foreach (var item in _manager.Items)
+        {
+            hc.Add(item.Id);
+            hc.Add(item.Status);
+            hc.Add(item.Stage);
+            hc.Add(item.ScanResult);
+            hc.Add(item.Error);
+            hc.Add(item.FileName);
+            if (item.Status != DownloadStatus.Downloading)
+                hc.Add(item.DownloadedBytes);
+        }
+        return hc.ToHashCode();
     }
 
     public void SetUpdateInfo(UpdateInfo? info)
@@ -84,6 +122,7 @@ public sealed class BridgeHub : IDisposable
     public void PushStateNow()
     {
         if (_disposed || _webView.CoreWebView2 == null) return;
+        _lastStateFingerprint = ComputeStatusFingerprint();
         PostEvent("state:update", BuildStateSnapshot());
     }
 
@@ -658,6 +697,8 @@ public sealed class BridgeHub : IDisposable
     {
         _disposed = true;
         _tickTimer.Stop();
+        _manager.Items.CollectionChanged -= OnItemsCollectionChanged;
+        _manager.ItemCompleted -= OnItemCompleted;
         bool flush = false;
         lock (_saveLock)
         {

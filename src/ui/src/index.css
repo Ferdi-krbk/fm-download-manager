@@ -129,7 +129,12 @@ textarea {
 
 html.is-desktop .app-canvas {
   background: var(--canvas-bg);
-  border: 1px solid var(--glass-outer);
+  border-radius: 0;
+  border: none;
+}
+
+html.is-desktop .app-canvas::before {
+  display: none;
 }
 
 .app-canvas::before {
@@ -214,10 +219,10 @@ html.is-desktop .app-canvas {
   opacity: 1;
 }
 
-/* Zero-lag GPU-only rounded Liquid Glass pill hover (no backdrop-filter churn inside scrolling lists) */
+/* Zero-lag GPU-only rounded Liquid Glass pill hover (no backdrop-filter or box-shadow churn) */
 .pill-glass-hover {
   border-radius: 9999px;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, box-shadow 180ms ease, color 150ms ease;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
@@ -231,21 +236,20 @@ html.is-desktop .app-canvas {
   transform: scale(0.95);
 }
 
-/* Translucent refractive row capsule (silky 120fps scroll via layout/style containment, zero layer bloat) */
+/* Translucent refractive row capsule (silky 144fps scroll via layout/style/paint containment, GPU-only transform) */
 .glass-row {
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   border-radius: 28px;
-  contain: layout style;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, box-shadow 200ms ease, border-color 160ms ease;
+  contain: layout style paint;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-row:hover {
   background: var(--surface-hover);
-  border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.28);
-  box-shadow: 0 14px 30px -10px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22), var(--shadow-card);
-  transform: translateY(-1.5px);
+  border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.30);
+  transform: translate3d(0, -1.5px, 0);
 }
 
 /* Tactile thin pill scrollbar */
@@ -346,19 +350,15 @@ html.is-desktop .app-canvas {
   animation: tab-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes island-pop {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -6px, 0) scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
+.island-popover {
+  opacity: 0;
+  transform: translate3d(0, -8px, 0) scale(0.90);
+  transition: opacity 160ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.island-pop {
-  animation: island-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.island-popover[data-open="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 @keyframes soft-pulse {
@@ -378,11 +378,11 @@ html.is-desktop .app-canvas {
   will-change: transform, opacity;
 }
 
-/* Zero-stutter native CSS Grid accordion (eliminates Framer Motion height: auto JS reflow on first open) */
+/* Crisp Apple spring native CSS Grid accordion (double-rAF guaranteed first-frame open & smooth close) */
 .accordion-grid {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1);
   contain: layout style;
 }
 
@@ -397,8 +397,8 @@ html.is-desktop .app-canvas {
 
 .accordion-card {
   opacity: 0;
-  transform: translate3d(0, -6px, 0) scale(0.985);
-  transition: opacity 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, -10px, 0) scale(0.975);
+  transition: opacity 190ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accordion-grid[data-open="true"] .accordion-card {
@@ -412,7 +412,7 @@ html.is-desktop .app-canvas {
   .eq-bar,
   .check-ripple,
   .tab-enter,
-  .island-pop,
+  .island-popover,
   .soft-pulse,
   .accordion-grid,
   .accordion-card {
@@ -425,7 +425,7 @@ html.is-desktop .app-canvas {
 :root[data-motion="off"] .eq-bar,
 :root[data-motion="off"] .check-ripple,
 :root[data-motion="off"] .tab-enter,
-:root[data-motion="off"] .island-pop,
+:root[data-motion="off"] .island-popover,
 :root[data-motion="off"] .soft-pulse,
 :root[data-motion="off"] .accordion-grid,
 :root[data-motion="off"] .accordion-card {

@@ -40,11 +40,17 @@ export const LiquidMultipartRow = memo(function LiquidMultipartRow({
   useEffect(() => {
     if (open) {
       setMountBody(true);
-      const raf = requestAnimationFrame(() => setOpenVisual(true));
-      return () => cancelAnimationFrame(raf);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setOpenVisual(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
     } else {
       setOpenVisual(false);
-      const t = setTimeout(() => setMountBody(false), 220);
+      const t = setTimeout(() => setMountBody(false), 260);
       return () => clearTimeout(t);
     }
   }, [open]);

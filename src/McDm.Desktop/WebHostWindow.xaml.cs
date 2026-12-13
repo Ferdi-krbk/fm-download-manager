@@ -177,7 +177,9 @@ public partial class WebHostWindow : Window
             ApplyWebViewBackground(_settings.AppTheme == "dark");
             var userDataDir = Path.Combine(AppPaths.DataDirectory, "WebView2");
             Directory.CreateDirectory(userDataDir);
-            var env = await CoreWebView2Environment.CreateAsync(null, userDataDir);
+            var options = new CoreWebView2EnvironmentOptions(
+                "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion");
+            var env = await CoreWebView2Environment.CreateAsync(null, userDataDir, options);
             await WebView.EnsureCoreWebView2Async(env);
 
             var core = WebView.CoreWebView2;

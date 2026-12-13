@@ -10,6 +10,8 @@
         AllowsTransparency="False"
         ResizeMode="CanResize"
         Background="#F4F7FF"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         AllowDrop="True"
         DragOver="Window_DragOver"
         Drop="Window_Drop">

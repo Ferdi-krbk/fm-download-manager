@@ -42,7 +42,7 @@ export const FileGlyph = memo(function FileGlyph({ item, size = 'md' }: Props) {
         background: `linear-gradient(155deg, ${grad.top} 0%, ${grad.bottom} 100%)`,
         color: '#FFFFFF',
         border: '1px solid rgba(255,255,255,0.45)',
-        boxShadow: `0 6px 14px -4px ${grad.glow}, inset 0 1.5px 2px rgba(255,255,255,0.68), inset 0 -2px 4px rgba(0,0,0,0.16)`,
+        boxShadow: 'inset 0 1.5px 1.5px rgba(255,255,255,0.55), inset 0 -1.5px 2px rgba(0,0,0,0.16)',
       }}
     >
       {/* Top glossy glass crescent highlight */}
@@ -54,7 +54,7 @@ export const FileGlyph = memo(function FileGlyph({ item, size = 'md' }: Props) {
       />
 
       {visual.kind === 'disk' ? (
-        <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none" className="relative z-10 drop-shadow-sm">
+        <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none" className="relative z-10">
           <circle cx="12" cy="12" r="9" fill="rgba(255,255,255,0.22)" stroke="white" strokeWidth="1.6" />
           <circle cx="12" cy="12" r="3.2" fill="rgba(255,255,255,0.85)" />
           <circle cx="12" cy="12" r="1.2" fill={grad.bottom} />
@@ -87,5 +87,5 @@ function InnerIcon({ kind, size }: { kind: string; size: number }) {
         return File;
     }
   })();
-  return <Icon size={size} strokeWidth={2} className="relative z-10 drop-shadow-sm" />;
+  return <Icon size={size} strokeWidth={2} className="relative z-10" />;
 }

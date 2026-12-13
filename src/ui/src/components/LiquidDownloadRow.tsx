@@ -68,11 +68,17 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   useEffect(() => {
     if (expanded) {
       setMountDetail(true);
-      const raf = requestAnimationFrame(() => setOpenVisual(true));
-      return () => cancelAnimationFrame(raf);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setOpenVisual(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
     } else {
       setOpenVisual(false);
-      const t = setTimeout(() => setMountDetail(false), 220);
+      const t = setTimeout(() => setMountDetail(false), 260);
       return () => clearTimeout(t);
     }
   }, [expanded]);
@@ -237,7 +243,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
 
         {/* Staggered GPU Quick Controls */}
         <div
-          className="flex items-center gap-1 opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 ease-out shrink-0"
+          className="flex items-center gap-1 opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-200 ease-out shrink-0"
           onClick={(e) => e.stopPropagation()}
         >
           {canPause && (

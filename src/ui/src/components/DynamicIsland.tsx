@@ -221,7 +221,27 @@ export function DynamicIsland({
   onResumeAll,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [mountPanel, setMountPanel] = useState(false);
+  const [panelVisual, setPanelVisual] = useState(false);
   const [sliderDragging, setSliderDragging] = useState(false);
+
+  useEffect(() => {
+    if (expanded) {
+      setMountPanel(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setPanelVisual(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    } else {
+      setPanelVisual(false);
+      const t = setTimeout(() => setMountPanel(false), 210);
+      return () => clearTimeout(t);
+    }
+  }, [expanded]);
   const limitMb = Math.round(speedLimitKbps / 1024);
   const [displayMb, setDisplayMb] = useState(limitMb);
 
@@ -361,24 +381,20 @@ export function DynamicIsland({
 
   return (
     <div ref={hostRef} className="relative h-[40px] flex justify-center items-start z-50" data-no-drag="true">
-      {/* Collapsed Compact Pill (fixed layout, pure GPU transform/opacity fade on expand) */}
-      <motion.button
+      {/* Collapsed Compact Pill (pure GPU CSS transition) */}
+      <button
         ref={pillRef}
         type="button"
         onMouseMove={(e) => updateGlint(pillRef.current, e)}
         onClick={() => setExpanded(true)}
-        whileHover={expanded ? undefined : { scale: 1.035, y: -0.5 }}
-        whileTap={expanded ? undefined : { scale: 0.96 }}
-        animate={{
-          opacity: expanded ? 0 : 1,
-          scale: expanded ? 0.92 : 1,
-        }}
-        transition={{ type: 'spring', stiffness: 460, damping: 32 }}
         className={`glass-glint h-[40px] px-4 rounded-full flex items-center gap-3.5 whitespace-nowrap cursor-pointer ${
-          expanded ? 'pointer-events-none' : ''
+          expanded ? 'pointer-events-none' : 'hover:scale-[1.035] active:scale-[0.96]'
         }`}
         style={{
           willChange: 'transform, opacity',
+          transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease',
+          opacity: expanded ? 0 : 1,
+          transform: expanded ? 'scale(0.92)' : 'scale(1)',
           color: 'var(--island-ink)',
           background: 'var(--island-bg)',
           border: '1px solid var(--island-border)',
@@ -395,15 +411,16 @@ export function DynamicIsland({
         >
           <Gauge size={13} />
         </span>
-      </motion.button>
+      </button>
 
-      {/* Expanded Fixed-Geometry Glass Popover (pure GPU island-pop keyframe, zero backdrop-filter stall) */}
-      {expanded && (
+      {/* Expanded Fixed-Geometry Glass Popover (double-rAF GPU open + close transition) */}
+      {mountPanel && (
         <div key="island-expanded" className="absolute top-0 left-1/2 -translate-x-1/2 w-[356px] pointer-events-none">
           <div
             ref={panelRef}
+            data-open={panelVisual}
             onMouseMove={(e) => updateGlint(panelRef.current, e)}
-            className="glass-glint island-pop pointer-events-auto w-full rounded-[28px] overflow-hidden cursor-default"
+            className="glass-glint island-popover pointer-events-auto w-full rounded-[28px] overflow-hidden cursor-default"
             style={{
               transformOrigin: 'top center',
               willChange: 'transform, opacity',

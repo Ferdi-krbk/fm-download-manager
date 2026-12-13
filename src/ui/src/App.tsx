@@ -62,6 +62,61 @@ export function App() {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
+  const mainRef = useRef<HTMLElement>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const [winRange, setWinRange] = useState({ start: 0, end: 24 });
+
+  const ROW_STRIDE = 78;
+  const OVERSCAN = 6;
+
+  const computeRange = useCallback((el: HTMLElement | null) => {
+    const scrollTop = el?.scrollTop ?? 0;
+    const viewportH = el?.clientHeight || 640;
+    const first = Math.max(0, Math.floor(scrollTop / ROW_STRIDE) - OVERSCAN);
+    const visibleCount = Math.ceil(viewportH / ROW_STRIDE) + OVERSCAN * 2;
+    return { start: first, end: first + visibleCount };
+  }, []);
+
+  const handleMainScroll = useCallback(() => {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const next = computeRange(mainRef.current);
+      setWinRange((prev) =>
+        prev.start === next.start && prev.end === next.end ? prev : next
+      );
+    });
+  }, [computeRange]);
+
+  const hasState = Boolean(state);
+  useEffect(() => {
+    if (!hasState) return;
+    const el = mainRef.current;
+    if (!el) return;
+    const update = () => {
+      const next = computeRange(el);
+      setWinRange((prev) =>
+        prev.start === next.start && prev.end === next.end ? prev : next
+      );
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, [computeRange, hasState]);
+
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+    const viewportH = mainRef.current?.clientHeight || 640;
+    setWinRange({ start: 0, end: Math.ceil(viewportH / ROW_STRIDE) + OVERSCAN * 2 });
+  }, [filter, category, search]);
 
   useEffect(() => {
     bridge.invoke<AppStateDto>('app:getState').then((initial) => {
@@ -148,6 +203,36 @@ export function App() {
 
   const entries = useMemo(() => groupDownloads(filteredItems), [filteredItems]);
 
+  const isWindowed = entries.length > 28;
+  const clampedStart = isWindowed
+    ? Math.min(winRange.start, Math.max(0, entries.length - 1))
+    : 0;
+  const clampedEnd = isWindowed
+    ? Math.min(entries.length, Math.max(winRange.end, clampedStart + 18))
+    : entries.length;
+  const visibleEntries = useMemo(
+    () => (isWindowed ? entries.slice(clampedStart, clampedEnd) : entries),
+    [isWindowed, entries, clampedStart, clampedEnd]
+  );
+
+  let expandedAboveBonus = 0;
+  if (isWindowed && expandedId && clampedStart > 0) {
+    for (let i = 0; i < clampedStart; i++) {
+      const e = entries[i];
+      if (e.kind === 'single') {
+        if (e.item.id === expandedId) {
+          expandedAboveBonus = 156;
+          break;
+        }
+      } else if (e.batch.items.some((x) => x.id === expandedId)) {
+        expandedAboveBonus = 156;
+        break;
+      }
+    }
+  }
+  const topSpacerPx = isWindowed ? clampedStart * ROW_STRIDE + expandedAboveBonus : 0;
+  const bottomSpacerPx = isWindowed ? Math.max(0, (entries.length - clampedEnd) * ROW_STRIDE) : 0;
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -204,7 +289,7 @@ export function App() {
         initial={{ opacity: 0, scale: 0.94, y: 18 }}
         animate={shellAnimate}
         transition={shellTransition}
-        className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas rounded-[26px]"
+        className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas"
         style={{ color: 'var(--ink)', transformOrigin: 'center bottom' }}
         onDragEnter={(e) => {
           e.preventDefault();
@@ -262,8 +347,10 @@ export function App() {
           onClose={() => bridge.invoke('window:close')}
         />
 
-        {/* Spacious Centered Liquid Stream on Dedicated GPU Compositor Layer */}
+        {/* Spacious Centered Windowed Virtual Liquid Stream */}
         <main
+          ref={mainRef}
+          onScroll={handleMainScroll}
           className="flex-1 overflow-y-auto px-6 pt-2 pb-32"
           style={{ transform: 'translateZ(0)', willChange: 'scroll-position' }}
           onClick={(e) => {
@@ -308,41 +395,45 @@ export function App() {
                 </motion.button>
               </div>
             ) : (
-              <div key={`${filter}-${category}`} className="tab-enter space-y-2.5">
-                {entries.map((entry, idx) =>
-                  entry.kind === 'single' ? (
-                    <LiquidDownloadRow
-                      key={entry.item.id}
-                      item={entry.item}
-                      index={idx}
-                      expanded={expandedId === entry.item.id}
-                      isTr={isTr}
-                      copy={copy}
-                      onToggleExpand={handleToggleExpand}
-                      onPause={handlePause}
-                      onResume={handleResume}
-                      onOpenFile={handleOpenFile}
-                      onOpenFolder={handleOpenFolder}
-                      onScan={handleScan}
-                      onRemove={handleRemove}
-                    />
-                  ) : (
-                    <LiquidMultipartRow
-                      key={entry.batch.key}
-                      batch={entry.batch}
-                      expandedId={expandedId}
-                      isTr={isTr}
-                      copy={copy}
-                      onToggleExpand={handleToggleExpand}
-                      onPause={handlePause}
-                      onResume={handleResume}
-                      onOpenFile={handleOpenFile}
-                      onOpenFolder={handleOpenFolder}
-                      onScan={handleScan}
-                      onRemove={handleRemove}
-                    />
-                  )
-                )}
+              <div key={`${filter}-${category}`} className="tab-enter">
+                {topSpacerPx > 0 && <div style={{ height: topSpacerPx }} aria-hidden="true" />}
+                <div className="space-y-2.5">
+                  {visibleEntries.map((entry, idx) =>
+                    entry.kind === 'single' ? (
+                      <LiquidDownloadRow
+                        key={entry.item.id}
+                        item={entry.item}
+                        index={clampedStart + idx}
+                        expanded={expandedId === entry.item.id}
+                        isTr={isTr}
+                        copy={copy}
+                        onToggleExpand={handleToggleExpand}
+                        onPause={handlePause}
+                        onResume={handleResume}
+                        onOpenFile={handleOpenFile}
+                        onOpenFolder={handleOpenFolder}
+                        onScan={handleScan}
+                        onRemove={handleRemove}
+                      />
+                    ) : (
+                      <LiquidMultipartRow
+                        key={entry.batch.key}
+                        batch={entry.batch}
+                        expandedId={expandedId}
+                        isTr={isTr}
+                        copy={copy}
+                        onToggleExpand={handleToggleExpand}
+                        onPause={handlePause}
+                        onResume={handleResume}
+                        onOpenFile={handleOpenFile}
+                        onOpenFolder={handleOpenFolder}
+                        onScan={handleScan}
+                        onRemove={handleRemove}
+                      />
+                    )
+                  )}
+                </div>
+                {bottomSpacerPx > 0 && <div style={{ height: bottomSpacerPx }} aria-hidden="true" />}
               </div>
             )}
           </div>

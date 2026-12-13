@@ -1140,15 +1140,15 @@ body {
   border-radius: 999px;
 }
 #fm-flow {
-  padding: 6px;
+  padding: 0;
   font: 11.5px/1.35 "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   background: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--f-accent) 16%, transparent), transparent 55%),
     radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.14), transparent 55%),
     light-dark(#f2f4fb, #0e0f16);
 }
 #fm-flow .f-popup {
-  border: 1px solid light-dark(rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.14));
-  border-radius: 26px;
+  border: none;
+  border-radius: 0;
   overflow: hidden;
   background: light-dark(
     linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(242, 245, 253, 0.82) 100%),
@@ -1479,15 +1479,15 @@ button:disabled {
 }
 #fm-flow .f-orb-logo {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
-  background: radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, 0.88) 0%, color-mix(in srgb, var(--f-accent) 45%, transparent) 48%, var(--f-accent) 100%);
+  background: radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, 0.88) 0%, color-mix(in srgb, var(--f-accent) 26%, transparent) 52%, color-mix(in srgb, var(--f-accent) 74%, transparent) 100%), rgba(18, 22, 36, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--f-accent) 55%, transparent), inset 0 2px 3px rgba(255, 255, 255, 0.88);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);

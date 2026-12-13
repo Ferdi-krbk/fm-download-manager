@@ -220,13 +220,13 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI Variable","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-weight:500;letter-spacing:-0.01em}
 .fm-wrap{position:absolute;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none;opacity:0;transform:translateX(-100%);transition:opacity .16s ease}
 .fm-wrap.fm-visible{opacity:1;pointer-events:auto}
-.fm-bar{position:relative;overflow:hidden;width:30px;height:30px;border:1px solid rgba(255,255,255,.76);border-radius:999px;background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.9) 0%,var(--fm-accent-dim) 45%,var(--fm-accent) 100%);box-shadow:0 6px 16px -4px var(--fm-accent-glow),inset 0 1.5px 2px rgba(255,255,255,.92),inset 0 -2px 4px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s ease}
-.fm-bar::before{content:'';position:absolute;top:1.5px;left:4px;right:4px;height:44%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.04) 100%);pointer-events:none}
+.fm-bar{position:relative;overflow:hidden;width:34px;height:34px;border:1px solid rgba(255,255,255,.78);border-radius:999px;background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.88) 0%,color-mix(in srgb,var(--fm-accent) 28%,transparent) 52%,color-mix(in srgb,var(--fm-accent) 76%,transparent) 100%),rgba(18,22,36,.78);box-shadow:0 6px 16px -4px var(--fm-accent-glow),inset 0 2px 3px rgba(255,255,255,.92),inset 0 -3px 6px color-mix(in srgb,var(--fm-accent) 36%,transparent);display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s ease}
+.fm-bar::before{content:'';position:absolute;top:2px;left:4.5px;right:4.5px;height:44%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.74) 0%,rgba(255,255,255,.04) 100%);pointer-events:none}
 .fm-bar:hover{transform:scale(1.09) translateY(-1px);box-shadow:0 10px 22px -4px var(--fm-accent-glow),inset 0 2px 3px rgba(255,255,255,.96)}
-.fm-btn-action{position:relative;z-index:1;width:28px;height:28px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:999px;color:#fff;padding:0;transition:transform .16s ease}
+.fm-btn-action{position:relative;z-index:1;width:32px;height:32px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:999px;color:#fff;padding:0;transition:transform .16s ease}
 .fm-btn-action:hover{background:rgba(255,255,255,.14)}
 .fm-btn-action:active{transform:scale(.92)}
-.fm-logo-badge{display:flex;align-items:center;justify-content:center;position:relative;z-index:1;width:15px;height:15px;pointer-events:none}
+.fm-logo-badge{display:flex;align-items:center;justify-content:center;position:relative;z-index:1;width:18px;height:18px;pointer-events:none}
 .fm-title{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .fm-arrow-btn{display:none}
 .fm-menu{display:none;margin-top:6px;width:172px;max-width:calc(100vw - 24px);max-height:min(320px,calc(100vh - 76px));overflow-y:auto;border:1px solid var(--fm-line);border-radius:22px;background:var(--fm-panel);backdrop-filter:blur(24px) saturate(185%);-webkit-backdrop-filter:blur(24px) saturate(185%);color:var(--fm-text);padding:5px;box-shadow:0 16px 36px -10px rgba(0,0,0,.45),inset 0 1px 1px rgba(255,255,255,.24)}
@@ -630,8 +630,8 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
       const logoBadge = document.createElement('div');
       logoBadge.className = 'fm-logo-badge';
       const svgLogo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svgLogo.setAttribute('width', '15');
-      svgLogo.setAttribute('height', '15');
+      svgLogo.setAttribute('width', '18');
+      svgLogo.setAttribute('height', '18');
       svgLogo.setAttribute('viewBox', '0 0 24 24');
       svgLogo.setAttribute('fill', 'none');
       const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -1202,7 +1202,10 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
 
   // 4. Smooth Positioning Logic
   function updatePosition() {
-    if (!currentVideo || !hostEl || !barContainer) return;
+    if (!currentVideo || !currentVideo.isConnected || !hostEl || !barContainer) {
+      hideBar();
+      return false;
+    }
 
     const vRect = currentVideo.getBoundingClientRect();
     const player = getPlayerContainer(currentVideo);
@@ -1211,26 +1214,35 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
 
     if (rect.width < MIN_WIDTH || rect.height < MIN_HEIGHT) {
       hideBar();
-      return;
+      return false;
     }
 
-    // Check if video/player is visible in viewport
-    const isVisible = rect.bottom > 30 && rect.top < (window.innerHeight - 30) &&
-                      rect.right > 30 && rect.left < (window.innerWidth - 30);
-    if (!isVisible) {
+    // Require enough of the video to actually be inside the viewport and anchor strictly to its corner
+    const visibleTop = Math.max(0, rect.top);
+    const visibleBottom = Math.min(window.innerHeight, rect.bottom);
+    const visibleH = visibleBottom - visibleTop;
+    const visibleLeft = Math.max(0, rect.left);
+    const visibleRight = Math.min(window.innerWidth, rect.right);
+    const visibleW = visibleRight - visibleLeft;
+
+    const topPos = rect.top + 12;
+    const leftPos = rect.right - 12;
+
+    if (
+      visibleH < Math.min(90, rect.height * 0.35) ||
+      visibleW < Math.min(120, rect.width * 0.4) ||
+      topPos < 6 ||
+      topPos > window.innerHeight - 44 ||
+      leftPos < 44 ||
+      leftPos > window.innerWidth + 6
+    ) {
       hideBar();
-      return;
+      return false;
     }
-
-    // Position at top-right corner of the video
-    // Anchor left coordinate to (rect.right - 14px), with transform: translateX(-100%)
-    // perfectly aligns the right edge inside the video boundaries!
-    const barHeight = barContainer.classList.contains('fm-open') ? Math.max(50, barContainer.getBoundingClientRect().height) : 50;
-    const topPos = Math.max(10, Math.min(window.innerHeight - barHeight - 10, rect.top + 14));
-    const leftPos = Math.max(10, Math.min(window.innerWidth - 10, rect.right - 14));
 
     barContainer.style.top = `${topPos}px`;
     barContainer.style.left = `${leftPos}px`;
+    return true;
   }
 
   function showBarFor(video) {
@@ -1259,8 +1271,9 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
       targetParent.appendChild(hostEl);
     }
 
-    updatePosition();
-    barContainer.classList.add('fm-visible');
+    if (updatePosition()) {
+      barContainer.classList.add('fm-visible');
+    }
   }
 
   function hideBar() {
@@ -1429,7 +1442,7 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
 
     // If mouse moved outside all videos and bar, schedule hide smoothly
     if (barContainer && barContainer.classList.contains('fm-visible')) {
-      scheduleHide(1500);
+      scheduleHide(700);
     }
   }, { capture: true, passive: true });
 
@@ -1454,6 +1467,9 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
       isDismissedForPage = false;
       setTimeout(reportActiveMediaToBackground, 400);
     }
+    if (currentVideo && !currentVideo.isConnected) {
+      hideBar();
+    }
     scanAllVideos();
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -1463,6 +1479,8 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
     if (currentVideo) {
       cancelAnimationFrame(updatePositionRaf);
       updatePositionRaf = requestAnimationFrame(updatePosition);
+    } else if (barContainer && barContainer.classList.contains('fm-visible')) {
+      hideBar();
     }
   }, { capture: true, passive: true });
 

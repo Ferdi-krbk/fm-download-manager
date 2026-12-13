@@ -100,7 +100,7 @@ public sealed class BridgeHub : IDisposable
             {
                 "app:getState" => BuildStateSnapshot(),
                 "window:drag" => Exec(() => _window.BeginNativeDrag()),
-                "window:minimize" => Exec(() => _window.WindowState = WindowState.Minimized),
+                "window:minimize" => Exec(() => _ = _window.MinimizeAnimatedAsync()),
                 "window:maximize" => Exec(() => _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized),
                 "window:close" => Exec(() => _window.Close()),
                 "download:pause" => ExecIds(p, ids => { foreach (var itemId in ids) _manager.Pause(itemId); PushStateNow(); }),
@@ -552,6 +552,8 @@ public sealed class BridgeHub : IDisposable
         }
         return false;
     }
+
+    public void EmitWindowTransition(string phase) => PostEvent("window:transition", new { phase });
 
     private void SendResponse(string id, object? result, string? error)
     {

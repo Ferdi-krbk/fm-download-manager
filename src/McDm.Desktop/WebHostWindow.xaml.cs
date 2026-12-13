@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using McDm.Core;
 using Microsoft.Web.WebView2.Core;
 
@@ -14,6 +13,15 @@ public partial class WebHostWindow : Window
 {
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
     private const int HTCAPTION = 2;
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
 
     [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
@@ -26,6 +34,9 @@ public partial class WebHostWindow : Window
     private readonly int _bridgePort;
     private BridgeHub? _hub;
     private bool _allowClose;
+    private bool _isHiding;
+    private bool _isMinimizing;
+    private WindowState _prevWindowState = WindowState.Normal;
 
     public WebHostWindow(DownloadManager manager, DesktopSettings settings, int bridgePort)
     {
@@ -35,55 +46,107 @@ public partial class WebHostWindow : Window
 
         InitializeComponent();
         ApplyWindowTheme(_settings.AppTheme == "dark");
-        StateChanged += (_, _) => UpdateWindowChromeGeometry();
+
+        SourceInitialized += (_, _) => UpdateRoundedRegion();
+        SizeChanged += (_, _) => UpdateRoundedRegion();
+        StateChanged += (_, _) =>
+        {
+            UpdateRoundedRegion();
+            if (_prevWindowState == WindowState.Minimized && WindowState != WindowState.Minimized)
+                _hub?.EmitWindowTransition("enter");
+            _prevWindowState = WindowState;
+        };
 
         Loaded += async (_, _) =>
         {
-            UpdateWindowChromeGeometry();
+            UpdateRoundedRegion();
             await InitializeWebViewAsync();
         };
         Closed += (_, _) => _hub?.Dispose();
     }
 
-    private void ClipHost_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateWindowChromeGeometry();
-
-    private void UpdateWindowChromeGeometry()
+    private void UpdateRoundedRegion()
     {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
         if (WindowState == WindowState.Maximized)
         {
-            RootGrid.Margin = new Thickness(0);
-            ShellBorder.CornerRadius = new CornerRadius(0);
-            ShellBorder.BorderThickness = new Thickness(0);
-            ShellBorder.Effect = null;
-            ClipHost.Clip = null;
+            SetWindowRgn(hwnd, IntPtr.Zero, true);
             return;
         }
 
-        RootGrid.Margin = new Thickness(12);
-        ShellBorder.CornerRadius = new CornerRadius(28);
-        ShellBorder.BorderThickness = new Thickness(1.2);
-        ShellBorder.Effect ??= new DropShadowEffect
-        {
-            BlurRadius = 22,
-            ShadowDepth = 6,
-            Opacity = 0.24,
-            Color = Color.FromRgb(0x0A, 0x0A, 0x14),
-        };
+        if (ActualWidth <= 0 || ActualHeight <= 0) return;
 
-        if (ClipHost.ActualWidth > 0 && ClipHost.ActualHeight > 0)
+        double scaleX = 1.0, scaleY = 1.0;
+        if (PresentationSource.FromVisual(this)?.CompositionTarget is { } target)
         {
-            ClipHost.Clip = new RectangleGeometry(new Rect(0, 0, ClipHost.ActualWidth, ClipHost.ActualHeight), 28, 28);
+            scaleX = target.TransformToDevice.M11;
+            scaleY = target.TransformToDevice.M22;
         }
+
+        int wPx = (int)Math.Round(ActualWidth * scaleX);
+        int hPx = (int)Math.Round(ActualHeight * scaleY);
+        int diamX = (int)Math.Round(52 * scaleX);
+        int diamY = (int)Math.Round(52 * scaleY);
+
+        var rgn = CreateRoundRectRgn(0, 0, wPx + 1, hPx + 1, diamX, diamY);
+        if (rgn != IntPtr.Zero && SetWindowRgn(hwnd, rgn, true) == 0)
+            DeleteObject(rgn);
     }
 
     public void ApplyWindowTheme(bool isDark)
     {
         Dispatcher.BeginInvoke(() =>
         {
-            Background = Brushes.Transparent;
-            ShellBorder.BorderBrush = new SolidColorBrush(
-                isDark ? Color.FromArgb(0x42, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF));
+            Background = new SolidColorBrush(isDark ? Color.FromRgb(0x10, 0x12, 0x1C) : Color.FromRgb(0xF4, 0xF7, 0xFF));
         });
+    }
+
+    public void ShowAnimated()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        UpdateRoundedRegion();
+        _hub?.EmitWindowTransition("enter");
+    }
+
+    public async Task HideToTrayAnimatedAsync()
+    {
+        if (_isHiding || _allowClose) return;
+        _isHiding = true;
+        try
+        {
+            _hub?.EmitWindowTransition("exit-tray");
+            await Task.Delay(190);
+            if (_allowClose) return;
+            Hide();
+            if (WebView.CoreWebView2 != null)
+            {
+                try { await WebView.CoreWebView2.TrySuspendAsync(); } catch { }
+            }
+        }
+        finally
+        {
+            _isHiding = false;
+        }
+    }
+
+    public async Task MinimizeAnimatedAsync()
+    {
+        if (_isMinimizing) return;
+        _isMinimizing = true;
+        try
+        {
+            _hub?.EmitWindowTransition("exit-min");
+            await Task.Delay(160);
+            WindowState = WindowState.Minimized;
+        }
+        finally
+        {
+            _isMinimizing = false;
+        }
     }
 
     public void BeginNativeDrag()
@@ -107,7 +170,7 @@ public partial class WebHostWindow : Window
         if (!_allowClose)
         {
             e.Cancel = true;
-            Dispatcher.BeginInvoke(new Action(Hide));
+            _ = HideToTrayAnimatedAsync();
         }
         base.OnClosing(e);
     }

@@ -176,13 +176,16 @@ export function FloatingDock({
             </div>
 
             <div className="flex flex-wrap gap-2 mb-3">
-              {ACCENT_PRESETS.map((p) => {
+              {ACCENT_PRESETS.map((p, idx) => {
                 const selected = accentColor.toUpperCase() === p.hex.toUpperCase();
                 return (
                   <motion.button
                     key={p.key}
                     type="button"
-                    whileHover={{ scale: 1.15 }}
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 480, damping: 24, delay: idx * 0.025 }}
+                    whileHover={{ scale: 1.18, y: -1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={() => onSelectAccent(p.hex)}
                     title={isTr ? p.labelTr : p.labelEn}
@@ -371,10 +374,10 @@ export function FloatingDock({
           <Palette size={15.5} />
         </motion.button>
 
-        {/* Settings */}
+        {/* Settings (spins smoothly on hover) */}
         <motion.button
           type="button"
-          whileHover={{ y: -5, scale: 1.12, rotate: 24 }}
+          whileHover={{ y: -5, scale: 1.12, rotate: 45 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
           onClick={onOpenSettings}
@@ -387,10 +390,10 @@ export function FloatingDock({
 
         <div className="w-px h-5 mx-1 shrink-0" style={{ background: 'var(--border)' }} />
 
-        {/* Add URL Circle */}
+        {/* Add URL Circle (rotates 90deg on hover) */}
         <motion.button
           type="button"
-          whileHover={{ y: -5, scale: 1.12 }}
+          whileHover={{ y: -5, scale: 1.12, rotate: 90 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
           onClick={onOpenAdd}

@@ -206,12 +206,61 @@ export function DynamicIsland({
 }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [sliderDragging, setSliderDragging] = useState(false);
+  const limitMb = Math.round(speedLimitKbps / 1024);
+  const [displayMb, setDisplayMb] = useState(limitMb);
+
   const hostRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
-  const limitMb = Math.round(speedLimitKbps / 1024);
-  const sliderPct = Math.max(0, Math.min(100, (limitMb / 50) * 100));
+  const dragStateRef = useRef({
+    dragging: false,
+    ratio: Math.max(0, Math.min(1, limitMb / 50)),
+    lastCommittedMb: limitMb,
+  });
+
+  const applyVisualRatio = (ratio: number, dragging: boolean) => {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    dragStateRef.current.ratio = clamped;
+    if (fillRef.current) {
+      fillRef.current.style.transform = `scaleX(${clamped.toFixed(5)})`;
+    }
+    if (thumbRef.current) {
+      const trackWidth = trackRef.current?.clientWidth || 324;
+      const maxTravel = Math.max(0, trackWidth - 24);
+      const sx = dragging ? 1.18 : 1;
+      const sy = dragging ? 0.93 : 1;
+      thumbRef.current.style.transform = `translate3d(${(clamped * maxTravel).toFixed(2)}px, -50%, 0) scale(${sx}, ${sy})`;
+    }
+  };
+
+  useEffect(() => {
+    if (!dragStateRef.current.dragging) {
+      dragStateRef.current.lastCommittedMb = limitMb;
+      setDisplayMb(limitMb);
+      if (expanded) {
+        const id = requestAnimationFrame(() => applyVisualRatio(limitMb / 50, false));
+        return () => cancelAnimationFrame(id);
+      }
+    }
+  }, [limitMb, expanded]);
+
+  const updateSliderFromClientX = (clientX: number, dragging: boolean) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const ratio = rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
+    applyVisualRatio(ratio, dragging);
+    const nextMb = Math.round(ratio * 50);
+    if (nextMb !== displayMb) setDisplayMb(nextMb);
+    if (nextMb !== dragStateRef.current.lastCommittedMb) {
+      dragStateRef.current.lastCommittedMb = nextMb;
+      onChangeSpeedLimit(nextMb * 1024);
+    }
+  };
 
   const updateGlint = (el: HTMLElement | null, e: React.MouseEvent<HTMLElement>) => {
     if (!el) return;
@@ -384,7 +433,7 @@ export function DynamicIsland({
                 <LiveWaveCanvas totalSpeed={totalSpeed} speedHistory={speedHistory} />
               </div>
 
-              {/* Custom Apple Liquid Glass Speed Limit Slider */}
+              {/* Sub-Pixel 120fps Continuous Pointer-Capture Liquid Glass Speed Limit Slider */}
               <div className="mt-3.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span
@@ -393,33 +442,83 @@ export function DynamicIsland({
                   >
                     {copy.speedLimit}
                   </span>
-                  <span
+                  <motion.span
+                    key={displayMb}
+                    initial={{ scale: 1.12, opacity: 0.75 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 24 }}
                     className="tabular-nums px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
                     style={{
-                      background: limitMb > 0 ? 'var(--accent-soft)' : 'var(--island-surface)',
-                      color: limitMb > 0 ? 'var(--accent)' : 'var(--island-ink-muted)',
+                      background: displayMb > 0 ? 'var(--accent-soft)' : 'var(--island-surface)',
+                      color: displayMb > 0 ? 'var(--accent)' : 'var(--island-ink-muted)',
                       border: '1px solid var(--border)',
                     }}
                   >
-                    {limitMb > 0 ? `${limitMb} MB/s` : copy.unlimited}
-                  </span>
+                    {displayMb > 0 ? `${displayMb} MB/s` : copy.unlimited}
+                  </motion.span>
                 </div>
 
-                <div className="relative h-7 flex items-center select-none group/slider">
-                  {/* Recessed Frosted Glass Track */}
+                <div
+                  ref={trackRef}
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={copy.speedLimit}
+                  aria-valuemin={0}
+                  aria-valuemax={50}
+                  aria-valuenow={displayMb}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    dragStateRef.current.dragging = true;
+                    setSliderDragging(true);
+                    updateSliderFromClientX(e.clientX, true);
+                  }}
+                  onPointerMove={(e) => {
+                    if (!dragStateRef.current.dragging) return;
+                    updateSliderFromClientX(e.clientX, true);
+                  }}
+                  onPointerUp={(e) => {
+                    if (!dragStateRef.current.dragging) return;
+                    dragStateRef.current.dragging = false;
+                    setSliderDragging(false);
+                    updateSliderFromClientX(e.clientX, false);
+                  }}
+                  onPointerCancel={() => {
+                    if (!dragStateRef.current.dragging) return;
+                    dragStateRef.current.dragging = false;
+                    setSliderDragging(false);
+                    applyVisualRatio(dragStateRef.current.ratio, false);
+                  }}
+                  onKeyDown={(e) => {
+                    let next = displayMb;
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = Math.min(50, displayMb + 1);
+                    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = Math.max(0, displayMb - 1);
+                    else if (e.key === 'Home') next = 0;
+                    else if (e.key === 'End') next = 50;
+                    else return;
+                    e.preventDefault();
+                    setDisplayMb(next);
+                    dragStateRef.current.lastCommittedMb = next;
+                    applyVisualRatio(next / 50, false);
+                    onChangeSpeedLimit(next * 1024);
+                  }}
+                  className="relative h-8 flex items-center select-none cursor-pointer touch-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-full group/slider"
+                >
+                  {/* Recessed Frosted Glass Track (GPU blooms vertically during drag) */}
                   <div
-                    className="w-full h-[9px] rounded-full overflow-hidden relative"
+                    className="w-full h-[9px] rounded-full overflow-hidden relative transition-transform duration-150 ease-out"
                     style={{
+                      transform: sliderDragging ? 'scaleY(1.22)' : 'scaleY(1)',
                       background: 'var(--island-surface)',
                       border: '1px solid var(--border)',
                       boxShadow: 'inset 0 1px 2px rgba(17, 17, 28, 0.10)',
                     }}
                   >
-                    {/* Glowing Liquid Fill */}
+                    {/* 100% GPU scaleX Liquid Fill (zero width/left reflow) */}
                     <div
-                      className="h-full rounded-full transition-[width] duration-75 ease-out relative overflow-hidden"
+                      ref={fillRef}
+                      className="w-full h-full origin-left rounded-full relative overflow-hidden"
                       style={{
-                        width: `${sliderPct}%`,
+                        willChange: 'transform',
                         background:
                           'linear-gradient(90deg, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.72) 0%, var(--accent) 100%)',
                         boxShadow: '0 0 10px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.35)',
@@ -432,31 +531,19 @@ export function DynamicIsland({
                     </div>
                   </div>
 
-                  {/* Sculpted Glossy White Crystal Pill Thumb */}
+                  {/* Sculpted Glossy White Crystal Pill Thumb (100% GPU translate3d + iOS stretch) */}
                   <div
-                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 w-[24px] h-[16px] rounded-full transition-transform duration-150 ease-out"
+                    ref={thumbRef}
+                    className="pointer-events-none absolute top-1/2 left-0 w-[24px] h-[16px] rounded-full"
                     style={{
-                      left: `calc(${sliderPct}% - ${(sliderPct / 100) * 24}px)`,
-                      transform: sliderDragging ? 'scale(1.14)' : 'scale(1)',
+                      willChange: 'transform',
+                      transition: sliderDragging ? 'none' : 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
                       background: 'linear-gradient(180deg, #FFFFFF 0%, #F1F4FA 100%)',
                       border: '1px solid rgba(17, 24, 48, 0.14)',
-                      boxShadow:
-                        '0 3px 10px -1px rgba(12, 16, 36, 0.28), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.98)',
+                      boxShadow: sliderDragging
+                        ? '0 5px 16px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36), 0 3px 10px -1px rgba(12, 16, 36, 0.28), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.98)'
+                        : '0 3px 10px -1px rgba(12, 16, 36, 0.28), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.98)',
                     }}
-                  />
-
-                  {/* Transparent Accessible Native Range Input */}
-                  <input
-                    type="range"
-                    min={0}
-                    max={50}
-                    value={limitMb}
-                    aria-label={copy.speedLimit}
-                    onPointerDown={() => setSliderDragging(true)}
-                    onPointerUp={() => setSliderDragging(false)}
-                    onBlur={() => setSliderDragging(false)}
-                    onChange={(e) => onChangeSpeedLimit(Number(e.target.value) * 1024)}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
                   />
                 </div>
               </div>

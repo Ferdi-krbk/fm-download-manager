@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Download, SearchX } from 'lucide-react';
-import { bridge, isWebViewHost } from './lib/bridge';
+import { bridge, isWebViewHost, type WindowTransitionPhase } from './lib/bridge';
 import { groupDownloads } from './lib/format';
 import { getCopy, resolveLang } from './lib/i18n';
 import type {
@@ -58,6 +58,7 @@ export function App() {
   const [previewPatch, setPreviewPatch] = useState<Partial<SettingsDto> | null>(null);
   const [dragging, setDragging] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [windowPhase, setWindowPhase] = useState<WindowTransitionPhase>('enter');
 
   const searchRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
@@ -73,9 +74,13 @@ export function App() {
         setToasts((prev) => prev.filter((x) => x.id !== toast.id));
       }, 3200);
     });
+    const unsubTransition = bridge.onWindowTransition((phase) => {
+      setWindowPhase(phase);
+    });
     return () => {
       unsubState();
       unsubToast();
+      unsubTransition();
     };
   }, []);
 
@@ -181,11 +186,26 @@ export function App() {
 
   if (!state || !effectiveSettings) return null;
 
+  const shellAnimate =
+    windowPhase === 'exit-tray'
+      ? { opacity: 0, scale: 0.88, y: 40 }
+      : windowPhase === 'exit-min'
+        ? { opacity: 0, scale: 0.90, y: 32 }
+        : { opacity: 1, scale: 1, y: 0 };
+
+  const shellTransition =
+    windowPhase === 'enter'
+      ? { type: 'spring' as const, stiffness: 420, damping: 28 }
+      : { duration: windowPhase === 'exit-tray' ? 0.17 : 0.15, ease: [0.32, 0, 0.67, 0] as const };
+
   return (
     <MotionConfig reducedMotion={animLevel === 'off' ? 'always' : 'user'}>
-      <div
-        className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas rounded-[28px]"
-        style={{ color: 'var(--ink)' }}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94, y: 18 }}
+        animate={shellAnimate}
+        transition={shellTransition}
+        className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas rounded-[26px]"
+        style={{ color: 'var(--ink)', transformOrigin: 'center bottom' }}
         onDragEnter={(e) => {
           e.preventDefault();
           dragDepthRef.current++;
@@ -213,6 +233,8 @@ export function App() {
           }
         }}
       >
+        <div aria-hidden="true" className="aurora-orb-a" />
+        <div aria-hidden="true" className="aurora-orb-b" />
         <TopHeader
           copy={copy}
           isTr={isTr}
@@ -236,50 +258,64 @@ export function App() {
           onClose={() => bridge.invoke('window:close')}
         />
 
-        {/* Spacious Centered Liquid Stream with Bottom Mask Fade */}
+        {/* Spacious Centered Liquid Stream */}
         <main
-          className="flex-1 overflow-y-auto px-6 pt-2 pb-32 stream-mask"
+          className="flex-1 overflow-y-auto px-6 pt-2 pb-32"
           onClick={(e) => {
             if (e.target === e.currentTarget) setExpandedId(null);
           }}
         >
           <div className="max-w-[820px] mx-auto">
-            {entries.length === 0 ? (
-              <div className="py-20 flex flex-col items-center justify-center text-center px-6">
-                <div
-                  className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
-                  style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+            <AnimatePresence mode="wait" initial={false}>
+              {entries.length === 0 ? (
+                <motion.div
+                  key={`empty-${filter}-${category}-${search}`}
+                  initial={{ opacity: 0, y: 10, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.99 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="py-20 flex flex-col items-center justify-center text-center px-6"
                 >
-                  {state.items.length === 0 ? <Download size={26} /> : <SearchX size={26} />}
-                </div>
-                <div className="text-[17px] font-semibold" style={{ color: 'var(--ink)' }}>
-                  {state.items.length === 0 ? copy.emptyTitle : copy.noMatchesTitle}
-                </div>
-                <p className="text-[13px] mt-1.5 max-w-[340px]" style={{ color: 'var(--ink-2)' }}>
-                  {state.items.length === 0 ? copy.emptySubtitle : copy.noMatchesSubtitle}
-                </p>
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => {
-                    if (state.items.length === 0) setAddOpen(true);
-                    else {
-                      setSearch('');
-                      setSearchOpen(false);
-                      setFilter('all');
-                      setCategory('all');
-                    }
-                  }}
-                  className="mt-5 h-9 px-5 rounded-full text-[12.5px] font-semibold cursor-pointer"
-                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                  <div
+                    className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
+                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    {state.items.length === 0 ? <Download size={26} /> : <SearchX size={26} />}
+                  </div>
+                  <div className="text-[17px] font-semibold" style={{ color: 'var(--ink)' }}>
+                    {state.items.length === 0 ? copy.emptyTitle : copy.noMatchesTitle}
+                  </div>
+                  <p className="text-[13px] mt-1.5 max-w-[340px]" style={{ color: 'var(--ink-2)' }}>
+                    {state.items.length === 0 ? copy.emptySubtitle : copy.noMatchesSubtitle}
+                  </p>
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => {
+                      if (state.items.length === 0) setAddOpen(true);
+                      else {
+                        setSearch('');
+                        setSearchOpen(false);
+                        setFilter('all');
+                        setCategory('all');
+                      }
+                    }}
+                    className="mt-5 h-9 px-5 rounded-full text-[12.5px] font-semibold cursor-pointer"
+                    style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                  >
+                    {state.items.length === 0 ? copy.addUrl : copy.clearFilters}
+                  </motion.button>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key={`${filter}-${category}`}
+                  initial={{ opacity: 0, y: 10, scale: 0.992 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.992 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="space-y-2.5"
                 >
-                  {state.items.length === 0 ? copy.addUrl : copy.clearFilters}
-                </motion.button>
-              </div>
-            ) : (
-              <div key={`${filter}-${category}`} className="space-y-2.5">
-                <AnimatePresence initial={false}>
                   {entries.map((entry, idx) =>
                     entry.kind === 'single' ? (
                       <LiquidDownloadRow
@@ -314,12 +350,13 @@ export function App() {
                       />
                     )
                   )}
-                </AnimatePresence>
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </main>
 
+        <div aria-hidden="true" className="dock-fade-scrim" />
         <FloatingDock
           copy={copy}
           isTr={isTr}
@@ -381,7 +418,7 @@ export function App() {
 
         <DragDropOverlay active={dragging} copy={copy} />
         <ToastHost toasts={toasts} />
-      </div>
+      </motion.div>
     </MotionConfig>
   );
 }

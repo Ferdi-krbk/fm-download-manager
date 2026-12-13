@@ -36,13 +36,19 @@ export function BrandLogo({ active = false, onClick }: Props) {
           }}
         />
 
+        {/* Hover light sweep */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 -left-8 w-8 skew-x-[-20deg] bg-white/45 opacity-0 group-hover:opacity-100 group-hover:translate-x-[68px] transition-all duration-500 ease-out"
+        />
+
         {/* Inner refractive liquid drop / precision download chevron */}
         <motion.svg
           width="17"
           height="17"
           viewBox="0 0 24 24"
           fill="none"
-          className="relative z-10 drop-shadow-sm"
+          className="relative z-10 drop-shadow-sm transition-transform duration-200 ease-out group-hover:translate-y-[1.5px] group-hover:scale-105"
           animate={active ? { y: [0, 1.8, 0] } : { y: 0 }}
           transition={active ? { repeat: Infinity, duration: 1.5, ease: 'easeInOut' } : { duration: 0.2 }}
         >

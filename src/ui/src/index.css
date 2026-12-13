@@ -125,14 +125,16 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-/* Main window glass canvas: browser shows pearlescent frosted backdrop, desktop reveals Win11 Acrylic */
+/* Main window glass canvas: luminous frosted aurora backdrop (crisp & opaque-backed on desktop) */
 .app-canvas {
   background: var(--canvas-bg);
   position: relative;
+  border-radius: 26px;
 }
 
 html.is-desktop .app-canvas {
-  background: var(--canvas-desktop);
+  background: var(--canvas-bg);
+  border: 1px solid var(--glass-outer);
 }
 
 .app-canvas::before {
@@ -169,10 +171,30 @@ html.is-desktop .app-canvas {
   transform: translateZ(0);
 }
 
-/* Smooth fade-out mask above the Floating Dock to avoid visual text overlap */
-.stream-mask {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 108px), transparent calc(100% - 18px));
-  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 108px), transparent calc(100% - 18px));
+/* Static lightweight bottom scrim behind Floating Dock (zero per-frame scroll mask overhead) */
+.dock-fade-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 92px;
+  pointer-events: none;
+  z-index: 30;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(241, 244, 253, 0.72) 55%,
+    rgba(239, 242, 252, 0.94) 100%
+  );
+}
+
+:root[data-theme="dark"] .dock-fade-scrim {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(13, 15, 24, 0.72) 55%,
+    rgba(11, 13, 21, 0.95) 100%
+  );
 }
 
 /* Pointer-tracking refractive glint overlay */
@@ -218,14 +240,15 @@ html.is-desktop .app-canvas {
   transform: scale(0.95);
 }
 
-/* Translucent refractive row capsule (all states look genuinely glossy Liquid Glass) */
+/* Translucent refractive row capsule (virtualized paint skipping via content-visibility, zero layer bloat) */
 .glass-row {
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   border-radius: 28px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease, box-shadow 220ms ease, border-color 180ms ease;
-  will-change: transform;
 }
 
 .glass-row:hover {
@@ -317,16 +340,151 @@ html.is-desktop .app-canvas {
   will-change: transform, opacity;
 }
 
+/* Lightweight GPU ambient aurora float (zero filter: blur) */
+@keyframes aurora-float-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(42px, 24px, 0) scale(1.08);
+  }
+}
+
+@keyframes aurora-float-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-38px, -22px, 0) scale(1.09);
+  }
+}
+
+.aurora-orb-a {
+  position: absolute;
+  top: -120px;
+  left: -80px;
+  width: 420px;
+  height: 420px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.14) 0%, transparent 70%);
+  animation: aurora-float-a 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.aurora-orb-b {
+  position: absolute;
+  bottom: -140px;
+  right: -90px;
+  width: 460px;
+  height: 460px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 70%);
+  animation: aurora-float-b 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.32);
+    opacity: 1;
+  }
+}
+
+.soft-pulse {
+  animation: soft-pulse 2.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Pure GPU hover specular sweep across row cards */
+.row-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.row-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -35%;
+  width: 32%;
+  transform: translate3d(-40%, 0, 0) skewX(-22deg);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.24) 50%, transparent 100%);
+  opacity: 0;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  will-change: transform, opacity;
+}
+
+.glass-row:hover .row-sheen::after {
+  opacity: 1;
+  transform: translate3d(420%, 0, 0) skewX(-22deg);
+}
+
+/* Zero-stutter native CSS Grid accordion (eliminates Framer Motion height: auto JS reflow on first open) */
+.accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  contain: layout style;
+}
+
+.accordion-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.accordion-body {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.accordion-card {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scale(0.985);
+  transition: opacity 180ms ease, transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion-grid[data-open="true"] .accordion-card {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .liquid-shimmer::after,
   .eq-bar,
-  .check-ripple {
+  .check-ripple,
+  .aurora-orb-a,
+  .aurora-orb-b,
+  .soft-pulse,
+  .row-sheen::after,
+  .accordion-grid,
+  .accordion-card {
     animation: none;
+    transition: none;
   }
 }
 
 :root[data-motion="off"] .liquid-shimmer::after,
 :root[data-motion="off"] .eq-bar,
-:root[data-motion="off"] .check-ripple {
+:root[data-motion="off"] .check-ripple,
+:root[data-motion="off"] .aurora-orb-a,
+:root[data-motion="off"] .aurora-orb-b,
+:root[data-motion="off"] .soft-pulse,
+:root[data-motion="off"] .row-sheen::after,
+:root[data-motion="off"] .accordion-grid,
+:root[data-motion="off"] .accordion-card {
   animation: none;
+  transition: none;
 }

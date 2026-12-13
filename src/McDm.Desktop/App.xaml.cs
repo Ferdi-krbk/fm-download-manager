@@ -210,9 +210,7 @@ public partial class App : System.Windows.Application
     private void ShowWindow()
     {
         if (_quitting || _window == null) return;
-        _window.Show();
-        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
-        _window.Activate();
+        _window.ShowAnimated();
     }
 
     private async void Quit()

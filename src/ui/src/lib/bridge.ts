@@ -24,8 +24,11 @@ declare global {
   }
 }
 
+export type WindowTransitionPhase = 'enter' | 'exit-tray' | 'exit-min';
+
 type StateListener = (state: AppStateDto) => void;
 type ToastListener = (toast: ToastMessage) => void;
+type TransitionListener = (phase: WindowTransitionPhase) => void;
 
 export const isWebViewHost = (): boolean =>
   typeof window !== 'undefined' && Boolean(window.chrome?.webview);
@@ -35,6 +38,7 @@ class DesktopBridge {
   private pending = new Map<string, PendingCall>();
   private stateListeners = new Set<StateListener>();
   private toastListeners = new Set<ToastListener>();
+  private transitionListeners = new Set<TransitionListener>();
   private initialized = false;
 
   // Demo state for browser preview / standalone mode
@@ -61,6 +65,8 @@ class DesktopBridge {
           for (const cb of this.stateListeners) cb(msg.payload as AppStateDto);
         } else if (msg.event === 'toast' && msg.payload) {
           for (const cb of this.toastListeners) cb(msg.payload as ToastMessage);
+        } else if (msg.event === 'window:transition' && msg.payload?.phase) {
+          for (const cb of this.transitionListeners) cb(msg.payload.phase as WindowTransitionPhase);
         }
       });
     } else {
@@ -82,6 +88,14 @@ class DesktopBridge {
     this.toastListeners.add(cb);
     return () => {
       this.toastListeners.delete(cb);
+    };
+  }
+
+  onWindowTransition(cb: TransitionListener): () => void {
+    this.init();
+    this.transitionListeners.add(cb);
+    return () => {
+      this.transitionListeners.delete(cb);
     };
   }
 

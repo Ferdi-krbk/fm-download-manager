@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import type { CopyDict } from '../lib/i18n';
 import type { MultipartBatch } from '../lib/format';
@@ -84,37 +84,28 @@ export const LiquidMultipartRow = memo(function LiquidMultipartRow({
         )}
       </div>
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-            className="relative z-10 overflow-hidden"
-            style={{ borderTop: '1px solid var(--border)' }}
-          >
-            <div className="p-2.5 pl-8 space-y-1.5">
-              {batch.items.map((item) => (
-                <LiquidDownloadRow
-                  key={item.id}
-                  item={item}
-                  expanded={expandedId === item.id}
-                  isTr={isTr}
-                  copy={copy}
-                  onToggleExpand={onToggleExpand}
-                  onPause={onPause}
-                  onResume={onResume}
-                  onOpenFile={onOpenFile}
-                  onOpenFolder={onOpenFolder}
-                  onScan={onScan}
-                  onRemove={onRemove}
-                />
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="accordion-grid relative z-10" data-open={open}>
+        <div className="accordion-body">
+          <div className="accordion-card p-2.5 pl-8 space-y-1.5" style={{ borderTop: '1px solid var(--border)' }}>
+            {batch.items.map((item) => (
+              <LiquidDownloadRow
+                key={item.id}
+                item={item}
+                expanded={expandedId === item.id}
+                isTr={isTr}
+                copy={copy}
+                onToggleExpand={onToggleExpand}
+                onPause={onPause}
+                onResume={onResume}
+                onOpenFile={onOpenFile}
+                onOpenFolder={onOpenFolder}
+                onScan={onScan}
+                onRemove={onRemove}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 });

@@ -103,8 +103,11 @@ export function TopHeader({
             boxShadow: focused ? '0 0 0 2px var(--accent-ring), var(--shadow-card)' : 'var(--shadow-card)',
           }}
         >
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.9 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 24 }}
             onClick={() => {
               onSetSearchOpen(true);
               setTimeout(() => searchRef.current?.focus(), 40);
@@ -114,7 +117,7 @@ export function TopHeader({
             style={{ color: expandedSearch ? 'var(--accent)' : 'var(--ink-2)', marginLeft: expandedSearch ? -6 : 0 }}
           >
             <Search size={15} strokeWidth={2} />
-          </button>
+          </motion.button>
 
           {expandedSearch && (
             <>
@@ -148,30 +151,39 @@ export function TopHeader({
 
         {isWebView && (
           <div className="flex items-center gap-1 ml-1">
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.12, y: -1 }}
+              whileTap={{ scale: 0.88 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
               onClick={onMinimize}
               className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
               style={{ color: 'var(--ink-2)' }}
             >
               <Minus size={13} />
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.12, y: -1 }}
+              whileTap={{ scale: 0.88 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
               onClick={onMaximize}
               className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
               style={{ color: 'var(--ink-2)' }}
             >
               <Square size={10.5} />
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.12, y: -1 }}
+              whileTap={{ scale: 0.88 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
               onClick={onClose}
-              className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-all hover:scale-105 hover:bg-[#EF4444] hover:text-white"
+              className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-[#EF4444] hover:text-white"
               style={{ color: 'var(--ink-2)' }}
             >
               <X size={13.5} />
-            </button>
+            </motion.button>
           </div>
         )}
       </div>

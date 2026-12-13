@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   AlertCircle,
   Check,
@@ -195,6 +195,9 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
         </>
       )}
 
+      {/* GPU Hover Specular Sheen */}
+      <span aria-hidden="true" className="row-sheen" />
+
       {/* Main Row */}
       <div
         onClick={() => onToggleExpand(item.id)}
@@ -222,9 +225,9 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
           </div>
         </div>
 
-        {/* Hover Quick Controls (GPU rounded pill glass, zero backdrop-filter churn) */}
+        {/* Staggered GPU Quick Controls */}
         <div
-          className="flex items-center gap-1 opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 shrink-0"
+          className="flex items-center gap-1 opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 ease-out shrink-0"
           onClick={(e) => e.stopPropagation()}
         >
           {canPause && (
@@ -232,7 +235,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
               type="button"
               onClick={() => onPause(item.id)}
               title={copy.pause}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover transition-transform duration-150 delay-[0ms]"
               style={{ color: 'var(--ink)' }}
             >
               <Pause size={13.5} />
@@ -243,7 +246,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
               type="button"
               onClick={() => onResume(item.id)}
               title={copy.resume}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover transition-transform duration-150 delay-[25ms]"
               style={{ color: 'var(--accent)' }}
             >
               <Play size={13.5} />
@@ -254,7 +257,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
               type="button"
               onClick={() => onOpenFile(item.id)}
               title={copy.openFile}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover transition-transform duration-150 delay-[25ms]"
               style={{ color: 'var(--ink)' }}
             >
               <ExternalLink size={13.5} />
@@ -264,7 +267,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
             type="button"
             onClick={() => onOpenFolder(item.id)}
             title={copy.openFolder}
-            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
+            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover transition-transform duration-150 delay-[55ms]"
             style={{ color: 'var(--ink)' }}
           >
             <FolderOpen size={13.5} />
@@ -316,92 +319,83 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
         </div>
       </div>
 
-      {/* Things 3-style In-Place Expanded Detail Card */}
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className="relative z-10 overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+      {/* Zero-Stutter Native CSS Grid Accordion Detail Card */}
+      <div
+        className="accordion-grid relative z-10"
+        data-open={expanded}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="accordion-body">
+          <div
+            className="accordion-card mx-4 mb-3.5 p-3.5 rounded-[24px] space-y-3"
+            style={{
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
+            }}
           >
-            <motion.div
-              initial={{ y: -6 }}
-              animate={{ y: 0 }}
-              exit={{ y: -4 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-              className="mx-4 mb-3.5 p-3.5 rounded-[24px] space-y-3"
-              style={{
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border)',
-              }}
-            >
-              {/* Crisp Oval Metadata Pills */}
-              <div className="flex flex-wrap items-center gap-2 text-[11.5px] tabular-nums">
-                {host && <MetaPill label={host} />}
-                <MetaPill label={`${copy.connections}: ${item.activeConnections}`} />
-                <MetaPill label={`${copy.resumable}: ${item.supportsRanges ? copy.yes : copy.no}`} />
-                {item.scanResult && <MetaPill label={`${copy.antivirus}: ${item.scanResult}`} accent />}
-              </div>
+            {/* Crisp Oval Metadata Pills */}
+            <div className="flex flex-wrap items-center gap-2 text-[11.5px] tabular-nums">
+              {host && <MetaPill label={host} />}
+              <MetaPill label={`${copy.connections}: ${item.activeConnections}`} />
+              <MetaPill label={`${copy.resumable}: ${item.supportsRanges ? copy.yes : copy.no}`} />
+              {item.scanResult && <MetaPill label={`${copy.antivirus}: ${item.scanResult}`} accent />}
+            </div>
 
-              {/* URL + Save path */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11.5px]">
-                <div
-                  className="px-3.5 py-2 rounded-full flex items-center justify-between gap-2 min-w-0"
-                  style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)' }}
+            {/* URL + Save path */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11.5px]">
+              <div
+                className="px-3.5 py-2 rounded-full flex items-center justify-between gap-2 min-w-0"
+                style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)' }}
+              >
+                <span className="font-mono truncate select-text" style={{ color: 'var(--ink-2)' }}>
+                  {item.url}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="shrink-0 flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap pill-glass-hover px-2 py-0.5"
+                  style={{ color: 'var(--accent)' }}
                 >
-                  <span className="font-mono truncate select-text" style={{ color: 'var(--ink-2)' }}>
-                    {item.url}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="shrink-0 flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap pill-glass-hover px-2 py-0.5"
-                    style={{ color: 'var(--accent)' }}
-                  >
-                    {copied ? <Check size={12} /> : <Copy size={12} />}
-                    <span>{copied ? copy.copied : copy.copyUrl}</span>
-                  </button>
-                </div>
-
-                <div
-                  className="px-3.5 py-2 rounded-full font-mono truncate select-text"
-                  style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
-                  title={item.savePath || item.directory}
-                >
-                  {item.savePath || item.directory}
-                </div>
+                  {copied ? <Check size={12} /> : <Copy size={12} />}
+                  <span>{copied ? copy.copied : copy.copyUrl}</span>
+                </button>
               </div>
 
-              {/* Oval Action Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {canPause && (
-                    <OvalBtn icon={Pause} label={copy.pause} onClick={() => onPause(item.id)} />
-                  )}
-                  {canResume && (
-                    <OvalBtn icon={Play} label={copy.resume} onClick={() => onResume(item.id)} primary />
-                  )}
-                  {isCompleted && (
-                    <OvalBtn icon={ExternalLink} label={copy.openFile} onClick={() => onOpenFile(item.id)} primary />
-                  )}
-                  <OvalBtn icon={FolderOpen} label={copy.openFolder} onClick={() => onOpenFolder(item.id)} />
-                  {(isCompleted || isFailed) && item.savePath && (
-                    <OvalBtn icon={ShieldCheck} label={copy.scanNow} onClick={() => onScan(item.id)} />
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <OvalBtn icon={Trash2} label={copy.delete} onClick={() => onRemove(item.id, false)} />
-                  <OvalBtn icon={Trash2} label={copy.deleteWithFile} onClick={() => onRemove(item.id, true)} danger />
-                </div>
+              <div
+                className="px-3.5 py-2 rounded-full font-mono truncate select-text"
+                style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
+                title={item.savePath || item.directory}
+              >
+                {item.savePath || item.directory}
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+
+            {/* Oval Action Pills */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {canPause && (
+                  <OvalBtn icon={Pause} label={copy.pause} onClick={() => onPause(item.id)} />
+                )}
+                {canResume && (
+                  <OvalBtn icon={Play} label={copy.resume} onClick={() => onResume(item.id)} primary />
+                )}
+                {isCompleted && (
+                  <OvalBtn icon={ExternalLink} label={copy.openFile} onClick={() => onOpenFile(item.id)} primary />
+                )}
+                <OvalBtn icon={FolderOpen} label={copy.openFolder} onClick={() => onOpenFolder(item.id)} />
+                {(isCompleted || isFailed) && item.savePath && (
+                  <OvalBtn icon={ShieldCheck} label={copy.scanNow} onClick={() => onScan(item.id)} />
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <OvalBtn icon={Trash2} label={copy.delete} onClick={() => onRemove(item.id, false)} />
+                <OvalBtn icon={Trash2} label={copy.deleteWithFile} onClick={() => onRemove(item.id, true)} danger />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </motion.div>
   );
 });
@@ -434,12 +428,10 @@ function OvalBtn({
   danger?: boolean;
 }) {
   return (
-    <motion.button
+    <button
       type="button"
-      whileHover={{ scale: 1.03 }}
-      whileTap={{ scale: 0.94 }}
       onClick={onClick}
-      className="h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+      className="h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0 pill-glass-hover"
       style={
         primary
           ? { background: 'var(--accent)', color: 'var(--on-accent)' }
@@ -450,6 +442,6 @@ function OvalBtn({
     >
       <Icon size={12.5} />
       <span>{label}</span>
-    </motion.button>
+    </button>
   );
 }

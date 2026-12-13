@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ChevronUp, Gauge, Pause, Play } from 'lucide-react';
 import type { CopyDict } from '../lib/i18n';
 import { formatSpeed } from '../lib/format';
@@ -7,6 +7,7 @@ import { formatSpeed } from '../lib/format';
 interface Props {
   copy: CopyDict;
   isTr: boolean;
+  accentColor: string;
   totalSpeed: number;
   activeCount: number;
   pausedCount: number;
@@ -19,24 +20,27 @@ interface Props {
 
 const EQ_HEIGHTS = [0.45, 0.85, 0.55, 1, 0.7, 0.95, 0.5, 0.8, 0.4];
 
-function readAccentRgb(): [number, number, number] {
-  const styles = getComputedStyle(document.documentElement);
-  const r = parseInt(styles.getPropertyValue('--accent-r').trim() || '255', 10);
-  const g = parseInt(styles.getPropertyValue('--accent-g').trim() || '46', 10);
-  const b = parseInt(styles.getPropertyValue('--accent-b').trim() || '147', 10);
-  return [r, g, b];
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#FF2E93';
+  return [
+    parseInt(clean.slice(1, 3), 16),
+    parseInt(clean.slice(3, 5), 16),
+    parseInt(clean.slice(5, 7), 16),
+  ];
 }
 
 interface WaveCanvasProps {
+  accentColor: string;
   totalSpeed: number;
   speedHistory: number[];
 }
 
-function LiveWaveCanvas({ totalSpeed, speedHistory }: WaveCanvasProps) {
+function LiveWaveCanvas({ accentColor, totalSpeed, speedHistory }: WaveCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const latestSpeedRef = useRef(totalSpeed);
   const historyRef = useRef(speedHistory);
-  const accentRgbRef = useRef<[number, number, number]>([255, 46, 147]);
+  const accentRgbRef = useRef<[number, number, number]>(parseHexRgb(accentColor));
+  const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     latestSpeedRef.current = totalSpeed;
@@ -47,16 +51,9 @@ function LiveWaveCanvas({ totalSpeed, speedHistory }: WaveCanvasProps) {
   }, [speedHistory]);
 
   useEffect(() => {
-    accentRgbRef.current = readAccentRgb();
-    const observer = new MutationObserver(() => {
-      accentRgbRef.current = readAccentRgb();
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['style', 'data-theme'],
-    });
-    return () => observer.disconnect();
-  }, []);
+    accentRgbRef.current = parseHexRgb(accentColor);
+    wakeRef.current?.();
+  }, [accentColor, totalSpeed]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -80,6 +77,7 @@ function LiveWaveCanvas({ totalSpeed, speedHistory }: WaveCanvasProps) {
     let rafId = 0;
 
     const renderFrame = (now: number) => {
+      rafId = 0;
       const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
       prevTime = now;
 
@@ -182,11 +180,28 @@ function LiveWaveCanvas({ totalSpeed, speedHistory }: WaveCanvasProps) {
       }
 
       ctx.restore();
-      rafId = requestAnimationFrame(renderFrame);
+      const settledIdle =
+        latestSpeedRef.current <= 0 &&
+        currentSmoothed < 1024 &&
+        samples.every((s) => s < 1024);
+      if (!settledIdle) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
     };
 
-    rafId = requestAnimationFrame(renderFrame);
-    return () => cancelAnimationFrame(rafId);
+    const scheduleFrame = () => {
+      if (!rafId) {
+        prevTime = performance.now();
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    wakeRef.current = scheduleFrame;
+    scheduleFrame();
+    return () => {
+      wakeRef.current = null;
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   return <canvas ref={canvasRef} className="w-full h-[64px] block" />;
@@ -195,6 +210,7 @@ function LiveWaveCanvas({ totalSpeed, speedHistory }: WaveCanvasProps) {
 export function DynamicIsland({
   copy,
   isTr,
+  accentColor,
   totalSpeed,
   activeCount,
   pausedCount,
@@ -381,29 +397,22 @@ export function DynamicIsland({
         </span>
       </motion.button>
 
-      {/* Expanded Fixed-Geometry Glass Popover (centered by outer wrapper; 100% GPU transform/opacity inside) */}
-      <AnimatePresence>
-        {expanded && (
-          <div key="island-expanded" className="absolute top-0 left-1/2 -translate-x-1/2 w-[356px] pointer-events-none">
-            <motion.div
-              ref={panelRef}
-              onMouseMove={(e) => updateGlint(panelRef.current, e)}
-              initial={{ opacity: 0, scaleX: 0.62, scaleY: 0.36, y: -4 }}
-              animate={{ opacity: 1, scaleX: 1, scaleY: 1, y: 0 }}
-              exit={{ opacity: 0, scaleX: 0.68, scaleY: 0.42, y: -4 }}
-              transition={{ type: 'spring', stiffness: 480, damping: 32, mass: 0.72 }}
-              className="glass-glint pointer-events-auto w-full rounded-[28px] overflow-hidden cursor-default"
-              style={{
-                transformOrigin: 'top center',
-                willChange: 'transform, opacity',
-                color: 'var(--island-ink)',
-                background: 'var(--island-bg)',
-                backdropFilter: 'blur(14px) saturate(180%)',
-                WebkitBackdropFilter: 'blur(14px) saturate(180%)',
-                border: '1px solid var(--island-border)',
-                boxShadow: 'var(--shadow-glass)',
-              }}
-            >
+      {/* Expanded Fixed-Geometry Glass Popover (pure GPU island-pop keyframe, zero backdrop-filter stall) */}
+      {expanded && (
+        <div key="island-expanded" className="absolute top-0 left-1/2 -translate-x-1/2 w-[356px] pointer-events-none">
+          <div
+            ref={panelRef}
+            onMouseMove={(e) => updateGlint(panelRef.current, e)}
+            className="glass-glint island-pop pointer-events-auto w-full rounded-[28px] overflow-hidden cursor-default"
+            style={{
+              transformOrigin: 'top center',
+              willChange: 'transform, opacity',
+              color: 'var(--island-ink)',
+              background: 'var(--island-bg)',
+              border: '1px solid var(--island-border)',
+              boxShadow: 'var(--shadow-glass)',
+            }}
+          >
             {/* Header Row */}
             <div className="h-[44px] px-4 pt-1 flex items-center justify-between gap-3.5 whitespace-nowrap">
               <div className="flex items-center gap-2.5">{statusContent}</div>
@@ -428,7 +437,7 @@ export function DynamicIsland({
                   boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.05)',
                 }}
               >
-                <LiveWaveCanvas totalSpeed={totalSpeed} speedHistory={speedHistory} />
+                <LiveWaveCanvas accentColor={accentColor} totalSpeed={totalSpeed} speedHistory={speedHistory} />
               </div>
 
               {/* Sub-Pixel 120fps Continuous Pointer-Capture Liquid Glass Speed Limit Slider */}
@@ -591,10 +600,9 @@ export function DynamicIsland({
                 </div>
               )}
             </div>
-            </motion.div>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }

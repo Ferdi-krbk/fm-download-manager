@@ -237,6 +237,7 @@ export function App() {
           copy={copy}
           isTr={isTr}
           isWebView={isWebViewHost()}
+          accentColor={accent}
           search={search}
           searchOpen={searchOpen}
           searchRef={searchRef}
@@ -247,7 +248,12 @@ export function App() {
           speedLimitKbps={state.settings.speedLimitKbps}
           onSetSearchOpen={setSearchOpen}
           onSearchChange={setSearch}
-          onChangeSpeedLimit={(kbps) => bridge.invoke('settings:speedLimit', { kbps })}
+          onChangeSpeedLimit={(kbps) => {
+            setState((prev) =>
+              prev ? { ...prev, settings: { ...prev.settings, speedLimitKbps: kbps } } : prev
+            );
+            bridge.invoke('settings:speedLimit', { kbps });
+          }}
           onPauseAll={() => bridge.invoke('download:pauseAll')}
           onResumeAll={() => bridge.invoke('download:resumeAll')}
           onDragWindow={() => bridge.invoke('window:drag')}
@@ -359,16 +365,23 @@ export function App() {
             setCategory(c);
             setExpandedId(null);
           }}
-          onToggleTheme={() =>
+          onToggleTheme={() => {
+            const nextTheme = isDark ? 'light' : 'dark';
+            setState((prev) =>
+              prev ? { ...prev, settings: { ...prev.settings, appTheme: nextTheme } } : prev
+            );
             bridge.invoke('settings:update', {
-              settings: { appTheme: isDark ? 'light' : 'dark' },
-            })
-          }
-          onSelectAccent={(hex) =>
+              settings: { appTheme: nextTheme },
+            });
+          }}
+          onSelectAccent={(hex) => {
+            setState((prev) =>
+              prev ? { ...prev, settings: { ...prev.settings, accentColor: hex } } : prev
+            );
             bridge.invoke('settings:update', {
               settings: { accentColor: hex },
-            })
-          }
+            });
+          }}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenAdd={() => setAddOpen(true)}
           onPasteUrl={() => bridge.invoke('download:paste')}
@@ -394,6 +407,9 @@ export function App() {
           onSave={(next) => {
             setPreviewPatch(null);
             setSettingsOpen(false);
+            setState((prev) =>
+              prev ? { ...prev, settings: { ...prev.settings, ...next } } : prev
+            );
             bridge.invoke('settings:update', { settings: next });
           }}
           onClose={() => {

@@ -22,6 +22,8 @@ public partial class App : System.Windows.Application
     private BridgeServer? _bridge;
     private DesktopSettings? _settings;
     private WebHostWindow? _window;
+    private int _bridgePort;
+    private UpdateInfo? _latestUpdate;
     private DispatcherTimer? _trayTimer;
     private DispatcherTimer? _schedulerTimer;
     private bool _schedulerWasInWindow;
@@ -112,14 +114,13 @@ public partial class App : System.Windows.Application
         _bridge = new BridgeServer(_manager, tokenStore, hooks);
         try { await _bridge.StartAsync(); } catch { }
 
-        int bridgePort = _bridge.Port > 0 ? _bridge.Port : BridgeServer.DefaultPort;
-        _window = new WebHostWindow(_manager, _settings, bridgePort);
+        _bridgePort = _bridge.Port > 0 ? _bridge.Port : BridgeServer.DefaultPort;
         BuildTray();
         StartTrayUpdater();
         StartScheduler();
 
         if (!e.Args.Contains("--background"))
-            _window.Show();
+            EnsureWindowAndShow();
 
         _ = Task.Run(async () =>
         {
@@ -128,7 +129,10 @@ public partial class App : System.Windows.Application
                 await Task.Delay(4000);
                 var info = await UpdateChecker.CheckAsync();
                 if (info is { HasUpdate: true })
+                {
+                    _latestUpdate = info;
                     await Dispatcher.InvokeAsync(() => _window?.NotifyUpdate(info));
+                }
             }
             catch { }
         });
@@ -209,8 +213,30 @@ public partial class App : System.Windows.Application
 
     private void ShowWindow()
     {
-        if (_quitting || _window == null) return;
-        _window.ShowAnimated();
+        if (_quitting) return;
+        EnsureWindowAndShow();
+    }
+
+    private void EnsureWindowAndShow()
+    {
+        if (_quitting || _manager == null || _settings == null) return;
+        if (_window == null)
+        {
+            _window = new WebHostWindow(_manager, _settings, _bridgePort, UnloadWindowToTray);
+            if (_latestUpdate != null)
+                _window.NotifyUpdate(_latestUpdate);
+            _window.Show();
+        }
+        else
+        {
+            _window.ShowAnimated();
+        }
+    }
+
+    private void UnloadWindowToTray()
+    {
+        _window = null;
+        GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
     }
 
     private async void Quit()

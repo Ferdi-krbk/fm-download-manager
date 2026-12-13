@@ -17,6 +17,6 @@
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" NonClientFrameEdges="None"/>
     </WindowChrome.WindowChrome>
     <Grid>
-        <wv2:WebView2 x:Name="WebView" DefaultBackgroundColor="Transparent"/>
+        <wv2:WebView2 x:Name="WebView"/>
     </Grid>
 </Window>

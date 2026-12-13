@@ -13,15 +13,12 @@ public partial class WebHostWindow : Window
 {
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
     private const int HTCAPTION = 2;
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWCP_ROUND = 2;
 
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
-
-    [DllImport("gdi32.dll")]
-    private static extern bool DeleteObject(IntPtr hObject);
-
-    [DllImport("user32.dll")]
-    private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
     [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
@@ -32,67 +29,62 @@ public partial class WebHostWindow : Window
     private readonly DownloadManager _manager;
     private readonly DesktopSettings _settings;
     private readonly int _bridgePort;
+    private readonly Action? _onUnloadedToTray;
     private BridgeHub? _hub;
+    private UpdateInfo? _pendingUpdate;
     private bool _allowClose;
     private bool _isHiding;
     private bool _isMinimizing;
     private WindowState _prevWindowState = WindowState.Normal;
 
-    public WebHostWindow(DownloadManager manager, DesktopSettings settings, int bridgePort)
+    public WebHostWindow(DownloadManager manager, DesktopSettings settings, int bridgePort, Action? onUnloadedToTray = null)
     {
         _manager = manager;
         _settings = settings;
         _bridgePort = bridgePort;
+        _onUnloadedToTray = onUnloadedToTray;
 
         InitializeComponent();
         ApplyWindowTheme(_settings.AppTheme == "dark");
 
-        SourceInitialized += (_, _) => UpdateRoundedRegion();
-        SizeChanged += (_, _) => UpdateRoundedRegion();
+        SourceInitialized += (_, _) => ApplyDwmWindowStyle();
         StateChanged += (_, _) =>
         {
-            UpdateRoundedRegion();
             if (_prevWindowState == WindowState.Minimized && WindowState != WindowState.Minimized)
                 _hub?.EmitWindowTransition("enter");
             _prevWindowState = WindowState;
         };
 
-        Loaded += async (_, _) =>
+        Loaded += async (_, _) => await InitializeWebViewAsync();
+        Closed += (_, _) =>
         {
-            UpdateRoundedRegion();
-            await InitializeWebViewAsync();
+            _hub?.Dispose();
+            _hub = null;
+            try { WebView.Dispose(); } catch { }
         };
-        Closed += (_, _) => _hub?.Dispose();
     }
 
-    private void UpdateRoundedRegion()
+    private void ApplyDwmWindowStyle()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        if (WindowState == WindowState.Maximized)
+        int corner = DWMWCP_ROUND;
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+
+        int dark = _settings.AppTheme == "dark" ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+    }
+
+    private void ApplyWebViewBackground(bool isDark)
+    {
+        try
         {
-            SetWindowRgn(hwnd, IntPtr.Zero, true);
-            return;
+            WebView.DefaultBackgroundColor = isDark
+                ? System.Drawing.Color.FromArgb(255, 0x10, 0x12, 0x1C)
+                : System.Drawing.Color.FromArgb(255, 0xF4, 0xF7, 0xFF);
         }
-
-        if (ActualWidth <= 0 || ActualHeight <= 0) return;
-
-        double scaleX = 1.0, scaleY = 1.0;
-        if (PresentationSource.FromVisual(this)?.CompositionTarget is { } target)
-        {
-            scaleX = target.TransformToDevice.M11;
-            scaleY = target.TransformToDevice.M22;
-        }
-
-        int wPx = (int)Math.Round(ActualWidth * scaleX);
-        int hPx = (int)Math.Round(ActualHeight * scaleY);
-        int diamX = (int)Math.Round(52 * scaleX);
-        int diamY = (int)Math.Round(52 * scaleY);
-
-        var rgn = CreateRoundRectRgn(0, 0, wPx + 1, hPx + 1, diamX, diamY);
-        if (rgn != IntPtr.Zero && SetWindowRgn(hwnd, rgn, true) == 0)
-            DeleteObject(rgn);
+        catch { }
     }
 
     public void ApplyWindowTheme(bool isDark)
@@ -100,6 +92,8 @@ public partial class WebHostWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             Background = new SolidColorBrush(isDark ? Color.FromRgb(0x10, 0x12, 0x1C) : Color.FromRgb(0xF4, 0xF7, 0xFF));
+            ApplyWebViewBackground(isDark);
+            ApplyDwmWindowStyle();
         });
     }
 
@@ -108,7 +102,6 @@ public partial class WebHostWindow : Window
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
-        UpdateRoundedRegion();
         _hub?.EmitWindowTransition("enter");
     }
 
@@ -119,13 +112,11 @@ public partial class WebHostWindow : Window
         try
         {
             _hub?.EmitWindowTransition("exit-tray");
-            await Task.Delay(190);
+            await Task.Delay(150);
             if (_allowClose) return;
-            Hide();
-            if (WebView.CoreWebView2 != null)
-            {
-                try { await WebView.CoreWebView2.TrySuspendAsync(); } catch { }
-            }
+            _allowClose = true;
+            Close();
+            _onUnloadedToTray?.Invoke();
         }
         finally
         {
@@ -157,7 +148,11 @@ public partial class WebHostWindow : Window
         SendMessage(hwnd, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
     }
 
-    public void NotifyUpdate(UpdateInfo info) => _hub?.SetUpdateInfo(info);
+    public void NotifyUpdate(UpdateInfo info)
+    {
+        _pendingUpdate = info;
+        _hub?.SetUpdateInfo(info);
+    }
 
     public void AllowClose()
     {
@@ -179,7 +174,7 @@ public partial class WebHostWindow : Window
     {
         try
         {
-            WebView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
+            ApplyWebViewBackground(_settings.AppTheme == "dark");
             var userDataDir = Path.Combine(AppPaths.DataDirectory, "WebView2");
             Directory.CreateDirectory(userDataDir);
             var env = await CoreWebView2Environment.CreateAsync(null, userDataDir);
@@ -192,6 +187,8 @@ public partial class WebHostWindow : Window
             core.Settings.IsBuiltInErrorPageEnabled = true;
 
             _hub = new BridgeHub(this, WebView, _manager, _settings, _bridgePort);
+            if (_pendingUpdate != null)
+                _hub.SetUpdateInfo(_pendingUpdate);
             core.WebMessageReceived += async (_, args) =>
             {
                 if (_hub != null)

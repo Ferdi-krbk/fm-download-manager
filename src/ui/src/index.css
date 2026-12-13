@@ -2,20 +2,17 @@
 
 :root {
   --bg: transparent;
-  --canvas-bg: radial-gradient(75% 60% at 14% 8%, rgba(56, 189, 248, 0.24) 0%, transparent 56%),
-    radial-gradient(68% 58% at 88% 12%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22) 0%, transparent 54%),
-    radial-gradient(70% 60% at 64% 92%, rgba(167, 139, 250, 0.20) 0%, transparent 56%),
-    radial-gradient(55% 48% at 18% 85%, rgba(251, 191, 36, 0.13) 0%, transparent 52%),
-    linear-gradient(155deg, rgba(246, 249, 255, 0.96) 0%, rgba(235, 241, 254, 0.95) 52%, rgba(244, 239, 255, 0.97) 100%);
-  --canvas-desktop: radial-gradient(75% 60% at 14% 8%, rgba(56, 189, 248, 0.22) 0%, transparent 56%),
-    radial-gradient(68% 58% at 88% 12%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.19) 0%, transparent 54%),
-    radial-gradient(70% 60% at 64% 92%, rgba(167, 139, 250, 0.18) 0%, transparent 56%),
-    linear-gradient(155deg, rgba(245, 248, 255, 0.88) 0%, rgba(234, 240, 252, 0.84) 55%, rgba(244, 239, 254, 0.88) 100%);
-  --bg-elevated: rgba(255, 255, 255, 0.86);
-  --surface: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(246, 249, 255, 0.50) 100%);
-  --surface-tint: rgba(255, 255, 255, 0.52);
-  --surface-hover: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.68) 100%);
-  --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.84) 0%, rgba(244, 248, 255, 0.64) 100%);
+  --canvas-bg: radial-gradient(75% 60% at 14% 8%, rgba(56, 189, 248, 0.22) 0%, transparent 56%),
+    radial-gradient(68% 58% at 88% 12%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.20) 0%, transparent 54%),
+    linear-gradient(155deg, rgba(246, 249, 255, 0.98) 0%, rgba(235, 241, 254, 0.97) 55%, rgba(244, 239, 255, 0.98) 100%);
+  --canvas-desktop: radial-gradient(75% 60% at 14% 8%, rgba(56, 189, 248, 0.20) 0%, transparent 56%),
+    radial-gradient(68% 58% at 88% 12%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.18) 0%, transparent 54%),
+    linear-gradient(155deg, rgba(245, 248, 255, 0.96) 0%, rgba(234, 240, 252, 0.94) 55%, rgba(244, 239, 254, 0.96) 100%);
+  --bg-elevated: rgba(255, 255, 255, 0.92);
+  --surface: rgba(255, 255, 255, 0.76);
+  --surface-tint: rgba(255, 255, 255, 0.56);
+  --surface-hover: rgba(255, 255, 255, 0.92);
+  --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 248, 255, 0.92) 100%);
   --glass-border: rgba(255, 255, 255, 0.96);
   --glass-outer: rgba(255, 255, 255, 0.84);
   --border: rgba(255, 255, 255, 0.72);
@@ -24,7 +21,7 @@
   --ink-2: #4e4e5e;
   --ink-3: #808092;
 
-  --island-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 246, 255, 0.64) 100%);
+  --island-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 247, 255, 0.92) 100%);
   --island-border: rgba(255, 255, 255, 0.95);
   --island-ink: #111118;
   --island-ink-muted: #525264;
@@ -58,19 +55,17 @@
 
 :root[data-theme="dark"] {
   --bg: transparent;
-  --canvas-bg: radial-gradient(80% 62% at 14% 8%, rgba(56, 189, 248, 0.22) 0%, transparent 56%),
-    radial-gradient(70% 58% at 88% 12%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.24) 0%, transparent 54%),
-    radial-gradient(70% 60% at 56% 96%, rgba(167, 139, 250, 0.18) 0%, transparent 56%),
-    linear-gradient(155deg, rgba(16, 18, 28, 0.97) 0%, rgba(11, 13, 21, 0.98) 100%);
-  --canvas-desktop: radial-gradient(80% 62% at 14% 8%, rgba(56, 189, 248, 0.20) 0%, transparent 56%),
+  --canvas-bg: radial-gradient(80% 62% at 14% 8%, rgba(56, 189, 248, 0.20) 0%, transparent 56%),
     radial-gradient(70% 58% at 88% 12%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22) 0%, transparent 54%),
-    radial-gradient(70% 60% at 56% 96%, rgba(167, 139, 250, 0.16) 0%, transparent 56%),
-    linear-gradient(155deg, rgba(18, 20, 30, 0.88) 0%, rgba(12, 14, 22, 0.86) 100%);
-  --bg-elevated: rgba(28, 30, 44, 0.90);
-  --surface: linear-gradient(145deg, rgba(255, 255, 255, 0.105) 0%, rgba(255, 255, 255, 0.045) 100%);
+    linear-gradient(155deg, #10121c 0%, #0b0d15 100%);
+  --canvas-desktop: radial-gradient(80% 62% at 14% 8%, rgba(56, 189, 248, 0.18) 0%, transparent 56%),
+    radial-gradient(70% 58% at 88% 12%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.20) 0%, transparent 54%),
+    linear-gradient(155deg, #12141e 0%, #0c0e16 100%);
+  --bg-elevated: rgba(28, 30, 44, 0.94);
+  --surface: rgba(255, 255, 255, 0.075);
   --surface-tint: rgba(255, 255, 255, 0.065);
-  --surface-hover: linear-gradient(145deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.07) 100%);
-  --glass-bg: linear-gradient(145deg, rgba(44, 47, 66, 0.78) 0%, rgba(24, 26, 38, 0.70) 100%);
+  --surface-hover: rgba(255, 255, 255, 0.115);
+  --glass-bg: linear-gradient(145deg, rgba(36, 39, 56, 0.96) 0%, rgba(22, 24, 36, 0.95) 100%);
   --glass-border: rgba(255, 255, 255, 0.18);
   --glass-outer: rgba(255, 255, 255, 0.16);
   --border: rgba(255, 255, 255, 0.12);
@@ -79,7 +74,7 @@
   --ink-2: #ababc0;
   --ink-3: #78788e;
 
-  --island-bg: linear-gradient(155deg, rgba(44, 47, 66, 0.82) 0%, rgba(22, 24, 36, 0.78) 100%);
+  --island-bg: linear-gradient(155deg, rgba(40, 43, 62, 0.96) 0%, rgba(22, 24, 36, 0.95) 100%);
   --island-border: rgba(255, 255, 255, 0.20);
   --island-ink: #f6f6fb;
   --island-ink-muted: rgba(246, 246, 251, 0.66);
@@ -151,11 +146,9 @@ html.is-desktop .app-canvas {
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.14);
 }
 
-/* Floating frosted glass overlays (Modals, Popovers) */
+/* Floating frosted glass overlays (Modals, Popovers) without heavy backdrop-filter blur stalls */
 .liquid-glass {
   background: var(--glass-bg);
-  backdrop-filter: blur(14px) saturate(175%);
-  -webkit-backdrop-filter: blur(14px) saturate(175%);
   border: 1px solid var(--glass-outer);
   box-shadow: var(--shadow-glass);
   transform: translateZ(0);
@@ -353,6 +346,21 @@ html.is-desktop .app-canvas {
   animation: tab-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes island-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.island-pop {
+  animation: island-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes soft-pulse {
   0%,
   100% {
@@ -374,7 +382,7 @@ html.is-desktop .app-canvas {
 .accordion-grid {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-rows 160ms cubic-bezier(0.22, 1, 0.36, 1);
   contain: layout style;
 }
 
@@ -390,7 +398,7 @@ html.is-desktop .app-canvas {
 .accordion-card {
   opacity: 0;
   transform: translate3d(0, -6px, 0) scale(0.985);
-  transition: opacity 180ms ease, transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accordion-grid[data-open="true"] .accordion-card {
@@ -404,6 +412,7 @@ html.is-desktop .app-canvas {
   .eq-bar,
   .check-ripple,
   .tab-enter,
+  .island-pop,
   .soft-pulse,
   .accordion-grid,
   .accordion-card {
@@ -416,6 +425,7 @@ html.is-desktop .app-canvas {
 :root[data-motion="off"] .eq-bar,
 :root[data-motion="off"] .check-ripple,
 :root[data-motion="off"] .tab-enter,
+:root[data-motion="off"] .island-pop,
 :root[data-motion="off"] .soft-pulse,
 :root[data-motion="off"] .accordion-grid,
 :root[data-motion="off"] .accordion-card {

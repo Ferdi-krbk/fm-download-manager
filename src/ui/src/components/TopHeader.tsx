@@ -9,6 +9,7 @@ interface Props {
   copy: CopyDict;
   isTr: boolean;
   isWebView: boolean;
+  accentColor: string;
   search: string;
   searchOpen: boolean;
   searchRef: RefObject<HTMLInputElement | null>;
@@ -32,6 +33,7 @@ export function TopHeader({
   copy,
   isTr,
   isWebView,
+  accentColor,
   search,
   searchOpen,
   searchRef,
@@ -79,6 +81,7 @@ export function TopHeader({
       <DynamicIsland
         copy={copy}
         isTr={isTr}
+        accentColor={accentColor}
         totalSpeed={totalSpeed}
         activeCount={activeCount}
         pausedCount={pausedCount}

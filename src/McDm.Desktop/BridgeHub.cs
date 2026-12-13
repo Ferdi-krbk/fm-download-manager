@@ -31,6 +31,9 @@ public sealed class BridgeHub : IDisposable
     private DateTime _diskCheckedUtc = DateTime.MinValue;
     private UpdateInfo? _latestUpdate;
     private bool _disposed;
+    private readonly object _saveLock = new();
+    private CancellationTokenSource? _saveCts;
+    private bool _saveDirty;
 
     public BridgeHub(
         WebHostWindow window,
@@ -418,8 +421,7 @@ public sealed class BridgeHub : IDisposable
         int kbps = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("kbps", out var kEl) && kEl.TryGetInt32(out var v) ? Math.Max(0, v) : 0;
         _settings.SpeedLimitKbps = kbps;
         _manager.SpeedLimiter.BytesPerSecond = (long)kbps * 1024;
-        _settings.Save();
-        PushStateNow();
+        ScheduleSettingsSave();
         return true;
     }
 
@@ -428,36 +430,57 @@ public sealed class BridgeHub : IDisposable
         if (p.ValueKind != JsonValueKind.Object || !p.TryGetProperty("settings", out var s) || s.ValueKind != JsonValueKind.Object)
             return false;
 
+        bool needsStatePush = false;
+
         if (s.TryGetProperty("downloadDirectory", out var dd) && dd.GetString() is { Length: > 0 } dir && Directory.Exists(dir))
         {
             _settings.DownloadDirectory = dir;
             _manager.DefaultDownloadDirectory = dir;
+            needsStatePush = true;
         }
         if (s.TryGetProperty("connectionsPerDownload", out var cpd) && cpd.TryGetInt32(out var cVal))
         {
             _settings.ConnectionsPerDownload = Math.Clamp(cVal, 1, 32);
             _manager.DefaultConnections = _settings.ConnectionsPerDownload;
+            needsStatePush = true;
         }
         if (s.TryGetProperty("maxConcurrentDownloads", out var mcd) && mcd.TryGetInt32(out var mVal))
         {
             _settings.MaxConcurrentDownloads = Math.Clamp(mVal, 1, 10);
             _manager.MaxConcurrentDownloads = _settings.MaxConcurrentDownloads;
+            needsStatePush = true;
         }
         if (s.TryGetProperty("speedLimitKbps", out var sl) && sl.TryGetInt32(out var slVal))
         {
             _settings.SpeedLimitKbps = Math.Max(0, slVal);
             _manager.SpeedLimiter.BytesPerSecond = (long)_settings.SpeedLimitKbps * 1024;
+            needsStatePush = true;
         }
         if (s.TryGetProperty("minCaptureSizeMb", out var mcs) && mcs.TryGetInt32(out var mcsVal))
+        {
             _settings.MinCaptureSizeMb = Math.Max(0, mcsVal);
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("capturedExtensions", out var ce) && ce.GetString() is { } ceStr)
+        {
             _settings.CapturedExtensions = ceStr;
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("preferredVideoFormat", out var pvf) && pvf.GetString() is { Length: > 0 } pvfStr)
+        {
             _settings.PreferredVideoFormat = pvfStr;
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("maxVideoResolution", out var mvr) && mvr.TryGetInt32(out var mvrVal))
+        {
             _settings.MaxVideoResolution = Math.Max(0, mvrVal);
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("language", out var lng) && lng.GetString() is { Length: > 0 } lngStr)
+        {
             _settings.Language = lngStr;
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("appTheme", out var thm) && thm.GetString() is { Length: > 0 } thmStr)
         {
             _settings.AppTheme = string.Equals(thmStr, "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "light";
@@ -471,35 +494,89 @@ public sealed class BridgeHub : IDisposable
         {
             _settings.StartWithWindows = sww.GetBoolean();
             try { App.SetStartup(_settings.StartWithWindows); } catch { }
+            needsStatePush = true;
         }
         if (s.TryGetProperty("clipboardWatcherEnabled", out var cwe) && cwe.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
             _settings.ClipboardWatcherEnabled = cwe.GetBoolean();
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("notificationsEnabled", out var ne) && ne.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
             _settings.NotificationsEnabled = ne.GetBoolean();
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("autoCategorizeSubfolders", out var acs) && acs.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
             _settings.AutoCategorizeSubfolders = acs.GetBoolean();
             _manager.AutoCategorizeSubfolders = _settings.AutoCategorizeSubfolders;
+            needsStatePush = true;
         }
         if (s.TryGetProperty("virusScanEnabled", out var vse) && vse.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
             _settings.VirusScanEnabled = vse.GetBoolean();
             _manager.VirusScanEnabled = _settings.VirusScanEnabled;
+            needsStatePush = true;
         }
         if (s.TryGetProperty("schedulerEnabled", out var se) && se.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
             _settings.SchedulerEnabled = se.GetBoolean();
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("schedulerStartTime", out var sst) && sst.GetString() is { Length: > 0 } sstStr)
+        {
             _settings.SchedulerStartTime = sstStr;
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("schedulerStopTime", out var sstp) && sstp.GetString() is { Length: > 0 } sstpStr)
+        {
             _settings.SchedulerStopTime = sstpStr;
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("schedulerAutoResume", out var sar) && sar.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
             _settings.SchedulerAutoResume = sar.GetBoolean();
+            needsStatePush = true;
+        }
         if (s.TryGetProperty("schedulerAutoPause", out var sap) && sap.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
             _settings.SchedulerAutoPause = sap.GetBoolean();
+            needsStatePush = true;
+        }
 
-        _settings.Save();
-        PushStateNow();
+        ScheduleSettingsSave();
+        if (needsStatePush)
+            PushStateNow();
         return true;
+    }
+
+    private void ScheduleSettingsSave()
+    {
+        CancellationToken token;
+        lock (_saveLock)
+        {
+            _saveDirty = true;
+            _saveCts?.Cancel();
+            _saveCts?.Dispose();
+            _saveCts = new CancellationTokenSource();
+            token = _saveCts.Token;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(350, token);
+                lock (_saveLock)
+                {
+                    if (token.IsCancellationRequested || !_saveDirty) return;
+                    _saveDirty = false;
+                }
+                _settings.Save();
+            }
+            catch (OperationCanceledException) { }
+            catch { }
+        });
     }
 
     private async Task<object> DetectAntivirusAsync()
@@ -581,5 +658,21 @@ public sealed class BridgeHub : IDisposable
     {
         _disposed = true;
         _tickTimer.Stop();
+        bool flush = false;
+        lock (_saveLock)
+        {
+            _saveCts?.Cancel();
+            _saveCts?.Dispose();
+            _saveCts = null;
+            if (_saveDirty)
+            {
+                _saveDirty = false;
+                flush = true;
+            }
+        }
+        if (flush)
+        {
+            try { _settings.Save(); } catch { }
+        }
     }
 }

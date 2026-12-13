@@ -78,7 +78,7 @@ export function SettingsModal({
           transition={{ duration: 0.16 }}
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(10, 10, 16, 0.36)', backdropFilter: 'blur(8px)' }}
+          style={{ background: 'rgba(10, 10, 16, 0.42)' }}
         >
           <motion.div
             role="dialog"

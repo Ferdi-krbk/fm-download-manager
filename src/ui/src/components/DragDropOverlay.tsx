@@ -12,7 +12,7 @@ export function DragDropOverlay({ active, copy }: { active: boolean; copy: CopyD
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
           className="fixed inset-0 z-50 flex items-center justify-center p-8 pointer-events-none"
-          style={{ background: 'rgba(17, 17, 22, 0.35)', backdropFilter: 'blur(6px)' }}
+          style={{ background: 'rgba(17, 17, 22, 0.42)' }}
         >
           <motion.div
             initial={{ scale: 0.94 }}

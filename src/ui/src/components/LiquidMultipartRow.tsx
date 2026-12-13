@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import type { CopyDict } from '../lib/i18n';
@@ -21,7 +21,7 @@ interface Props {
   onRemove: (id: string, deleteFile: boolean) => void;
 }
 
-export function LiquidMultipartRow({
+export const LiquidMultipartRow = memo(function LiquidMultipartRow({
   batch,
   expandedId,
   isTr,
@@ -35,25 +35,20 @@ export function LiquidMultipartRow({
   onRemove,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const pct =
+  const ratio =
     batch.totalBytes > 0
-      ? Math.round(Math.min(1, batch.downloadedBytes / batch.totalBytes) * 100)
-      : Math.round((batch.completedCount / batch.items.length) * 100);
+      ? Math.max(0, Math.min(1, batch.downloadedBytes / batch.totalBytes))
+      : Math.max(0, Math.min(1, batch.completedCount / Math.max(1, batch.items.length)));
 
   return (
-    <motion.div
-      layout
-      className="rounded-[22px] overflow-hidden relative"
-      style={{
-        background: 'var(--surface-tint)',
-        boxShadow: '0 0 0 1px var(--border)',
-      }}
-    >
-      {pct > 0 && batch.completedCount < batch.items.length && (
+    <div className="glass-row overflow-hidden relative">
+      {ratio > 0 && batch.completedCount < batch.items.length && (
         <div
-          className="absolute inset-y-0 left-0 pointer-events-none"
+          className="absolute inset-0 origin-left pointer-events-none"
           style={{
-            width: `${pct}%`,
+            transform: `scaleX(${ratio})`,
+            transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            willChange: 'transform',
             background: 'linear-gradient(90deg, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.04) 0%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.14) 100%)',
           }}
         />
@@ -120,6 +115,6 @@ export function LiquidMultipartRow({
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
-}
+});

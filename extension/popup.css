@@ -1124,21 +1124,77 @@ html,
 body {
   margin: 0;
   padding: 0;
-  width: 302px;
+  width: 320px;
   background: transparent;
-  font-family: "Segoe UI", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "FM Inter", sans-serif;
 }
 #fm-flow {
-  font:
-    14px/1.5 "FM Inter", sans-serif;
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "FM Inter", sans-serif;
+  background: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--f-accent) 16%, transparent), transparent 55%),
+    radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.14), transparent 55%),
+    light-dark(#f2f4fb, #0e0f16);
 }
 #fm-flow .f-popup {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  border: 1px solid light-dark(rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.14));
+  border-radius: 26px;
+  overflow: hidden;
+  background: light-dark(
+    linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(242, 245, 253, 0.82) 100%),
+    linear-gradient(155deg, rgba(34, 36, 50, 0.78) 0%, rgba(19, 20, 30, 0.86) 100%)
+  );
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: inset 0 1px 1px light-dark(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.18));
+}
+#fm-flow .f-popup-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid light-dark(rgba(17, 17, 28, 0.07), rgba(255, 255, 255, 0.09));
+}
+#fm-flow .f-logo-live {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  background: linear-gradient(
+    155deg,
+    light-dark(rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.16)) 0%,
+    color-mix(in srgb, var(--f-accent) 26%, transparent) 100%
+  );
+  border: 1px solid light-dark(rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.24));
+  box-shadow:
+    0 6px 14px -4px color-mix(in srgb, var(--f-accent) 38%, transparent),
+    inset 0 1.5px 2px light-dark(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.36));
+  color: var(--f-text);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#fm-flow .f-logo-live:hover {
+  transform: scale(1.05);
+}
+#fm-flow .f-logo-live > span {
+  color: var(--f-accent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--f-accent) 65%, transparent);
+}
+#fm-flow .f-popup-head button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid light-dark(rgba(17, 17, 28, 0.08), rgba(255, 255, 255, 0.12));
+  background: light-dark(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.07));
+}
+#fm-flow .f-popup-state {
+  padding: 9px 16px;
+  background: light-dark(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.035));
+  border-bottom: 1px solid light-dark(rgba(17, 17, 28, 0.06), rgba(255, 255, 255, 0.07));
 }
 #fm-flow .f-popup-body {
-  padding: 20px 18px 14px;
+  padding: 16px 16px 12px;
 }
 #fm-flow svg {
   width: 16px;
@@ -1146,21 +1202,66 @@ body {
   flex-shrink: 0;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.4;
+  stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+#fm-flow button {
+  border-radius: 999px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.18s ease, border-color 0.16s ease;
+}
+#fm-flow button:hover:not(:disabled) {
+  box-shadow: 0 6px 16px -6px light-dark(rgba(17, 17, 28, 0.14), rgba(0, 0, 0, 0.45)), inset 0 1px 1px light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.18));
+}
+#fm-flow button.f-capture {
+  border-radius: 22px;
+  padding: 10px 12px;
+  background: light-dark(rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.055));
+  border: 1px solid light-dark(rgba(17, 17, 28, 0.08), rgba(255, 255, 255, 0.1));
+  box-shadow: inset 0 1px 1px light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.08));
+}
+#fm-flow button.f-capture[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--f-accent) 14%, light-dark(rgba(255, 255, 255, 0.78), rgba(34, 36, 52, 0.78)));
+  border-color: color-mix(in srgb, var(--f-accent) 55%, transparent);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--f-accent) 42%, transparent);
+}
+#fm-flow .f-capture .f-fileicon {
+  height: 32px;
+  width: 32px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--f-accent) 15%, transparent);
+  color: var(--f-accent);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+#fm-flow button.f-send {
+  height: 38px;
+  border-radius: 999px;
+  font-weight: 600;
+  background: var(--f-accent);
+  color: var(--f-onaccent);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--f-accent) 55%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.36);
+}
+#fm-flow button.f-page-send {
+  height: 32px;
+  border-radius: 999px;
+  margin-top: 8px;
+}
 #fm-flow .f-modegroup {
-  margin-bottom: 18px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+#fm-flow .f-modegroup button {
+  border-radius: 999px;
 }
 #fm-flow .f-swatches {
   margin-bottom: 16px;
 }
 #settingsPanel,
 #notice {
-  padding: 18px;
+  padding: 16px;
   border-bottom: 1px solid var(--f-line);
-  background: var(--f-panel);
+  background: light-dark(rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.04));
   font-size: 11px;
 }
 #notice input {
@@ -1176,26 +1277,30 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 .settings-head button {
-  padding: 3px 7px !important;
+  padding: 5px 10px !important;
   font-size: 10px !important;
+  border-radius: 999px !important;
 }
 #fm-flow input {
-  background: var(--f-bg);
+  background: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.07));
   color: var(--f-text);
   border: 1px solid var(--f-line);
-  border-radius: 6px;
-  padding: 6px;
+  border-radius: 999px;
+  padding: 6px 11px;
+  outline: none;
 }
 #fm-flow input[type="color"] {
   padding: 0;
   width: 28px;
-  height: 25px;
+  height: 28px;
+  border-radius: 999px;
+  overflow: hidden;
 }
 #fm-flow input[type="number"] {
-  width: 70px;
+  width: 72px;
 }
 #fm-flow .toggle {
   display: flex;
@@ -1209,11 +1314,11 @@ body {
   margin-top: 4px;
 }
 #fm-flow details {
-  margin-top: 18px;
+  margin-top: 16px;
   color: var(--f-muted);
 }
 #fm-flow details label {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 #fm-flow summary {
   cursor: pointer;
@@ -1221,27 +1326,31 @@ body {
 #fm-flow hr {
   border: 0;
   border-top: 1px solid var(--f-line);
-  margin: 18px 0;
+  margin: 16px 0;
 }
 #feedback {
   font-size: 11px;
   color: var(--f-muted);
-  padding: 0 18px 13px;
+  padding: 0 16px 12px;
   margin: 0;
 }
 #transfers {
-  padding: 14px 18px;
+  padding: 14px 16px;
   border-top: 1px solid var(--f-line);
   font-size: 11px;
 }
 #transferList > div {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--f-line);
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--f-line);
 }
 #transferList button {
   font-size: 10px;
-  padding: 3px 6px;
+  padding: 4px 9px;
   margin-right: 5px;
+  border-radius: 999px;
 }
 .transfer-title {
   overflow: hidden;
@@ -1256,16 +1365,8 @@ button:disabled {
 #fm-flow [hidden] {
   display: none !important;
 }
-#fm-flow .f-logo-live > span,
 #fm-flow .f-check-dot {
-  color: var(--f-accent-ink);
-}
-
-#fm-flow {
-  font-family: "FM Inter", sans-serif;
-  text-rendering: optimizeLegibility;
-  font-synthesis: none;
-  -webkit-font-smoothing: auto;
+  color: var(--f-accent);
 }
 #fm-flow .f-popup-head small,
 #fm-flow .f-popup-state,
@@ -1278,19 +1379,51 @@ button:disabled {
 #fm-flow button.f-send {
   font-size: 13px;
 }
-
-#fm-flow{font-family:"FM Inter",sans-serif}#fm-flow button,#fm-flow input,#fm-flow select{font-family:inherit}
-
-#fm-flow button{transition:background-color .14s ease,border-color .14s ease,color .14s ease,opacity .1s ease}#fm-flow button:active:not(:disabled){opacity:.78}#fm-flow #settingsPanel:not([hidden]){animation:fm-panel-in .18s ease-out}#fm-flow .f-popup-body:not([hidden]){animation:fm-panel-in .18s ease-out}@keyframes fm-panel-in{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){#fm-flow *{animation:none!important;transition:none!important}}
-
-/* Entrance, selection and press feedback share the desktop timing. */
-#fm-flow .f-popup-head{animation:fm-panel-in .32s cubic-bezier(.2,.8,.2,1)}
-#fm-flow .f-capture{animation:fm-panel-in .38s cubic-bezier(.2,.8,.2,1) both;transition:transform .2s ease,background-color .2s ease,border-color .2s ease}
-#fm-flow .f-capture:nth-child(2){animation-delay:.045s}
-#fm-flow .f-capture:nth-child(3){animation-delay:.09s}
-#fm-flow .f-capture:hover{transform:translateY(-2px)}
-#fm-flow button.f-send{transition:transform .18s ease,filter .2s ease,background-color .2s ease}
-#fm-flow button.f-send:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06)}
-#fm-flow button:active:not(:disabled){transform:scale(.98)}
-@keyframes fm-panel-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){#fm-flow *{animation:none!important;transition:none!important;transform:none!important}}
+#fm-flow button,
+#fm-flow input,
+#fm-flow select {
+  font-family: inherit;
+}
+#fm-flow #settingsPanel:not([hidden]),
+#fm-flow .f-popup-body:not([hidden]) {
+  animation: fm-panel-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#fm-flow .f-popup-head {
+  animation: fm-panel-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#fm-flow .f-capture {
+  animation: fm-panel-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#fm-flow .f-capture:nth-child(2) {
+  animation-delay: 0.045s;
+}
+#fm-flow .f-capture:nth-child(3) {
+  animation-delay: 0.09s;
+}
+#fm-flow .f-capture:hover {
+  transform: translateY(-2px);
+}
+#fm-flow button.f-send:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.015);
+  filter: brightness(1.06);
+}
+#fm-flow button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+@keyframes fm-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fm-flow * {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

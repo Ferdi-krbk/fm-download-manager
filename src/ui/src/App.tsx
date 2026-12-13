@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Download, SearchX } from 'lucide-react';
 import { bridge, isWebViewHost } from './lib/bridge';
@@ -95,8 +95,22 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.motion = animLevel;
+    document.documentElement.classList.toggle('is-desktop', isWebViewHost());
     applyAccentCssVars(accent, isDark);
   }, [theme, accent, animLevel, isDark]);
+
+  const handleToggleExpand = useCallback((id: string) => {
+    setExpandedId((cur) => (cur === id ? null : id));
+  }, []);
+  const handlePause = useCallback((id: string) => bridge.invoke('download:pause', { ids: [id] }), []);
+  const handleResume = useCallback((id: string) => bridge.invoke('download:resume', { ids: [id] }), []);
+  const handleOpenFile = useCallback((id: string) => bridge.invoke('download:openFile', { id }), []);
+  const handleOpenFolder = useCallback((id: string) => bridge.invoke('download:openFolder', { id }), []);
+  const handleScan = useCallback((id: string) => bridge.invoke('download:scan', { id }), []);
+  const handleRemove = useCallback((id: string, deleteFile: boolean) => {
+    bridge.invoke('download:remove', { ids: [id], deleteFile });
+    setExpandedId((cur) => (cur === id ? null : cur));
+  }, []);
 
   useEffect(() => {
     if (!state || !expandedId) return;
@@ -170,8 +184,8 @@ export function App() {
   return (
     <MotionConfig reducedMotion={animLevel === 'off' ? 'always' : 'user'}>
       <div
-        className="w-screen h-screen flex flex-col overflow-hidden relative"
-        style={{ background: 'var(--bg)', color: 'var(--ink)' }}
+        className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas"
+        style={{ color: 'var(--ink)' }}
         onDragEnter={(e) => {
           e.preventDefault();
           dragDepthRef.current++;
@@ -229,11 +243,11 @@ export function App() {
             if (e.target === e.currentTarget) setExpandedId(null);
           }}
         >
-          <div className="max-w-[920px] mx-auto">
+          <div className="max-w-[820px] mx-auto">
             {entries.length === 0 ? (
-              <div className="py-24 flex flex-col items-center justify-center text-center px-6">
+              <div className="py-20 flex flex-col items-center justify-center text-center px-6">
                 <div
-                  className="w-16 h-16 rounded-[20px] flex items-center justify-center mb-4"
+                  className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
                   style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                 >
                   {state.items.length === 0 ? <Download size={26} /> : <SearchX size={26} />}
@@ -275,16 +289,13 @@ export function App() {
                         expanded={expandedId === entry.item.id}
                         isTr={isTr}
                         copy={copy}
-                        onToggleExpand={(id) => setExpandedId((cur) => (cur === id ? null : id))}
-                        onPause={(id) => bridge.invoke('download:pause', { ids: [id] })}
-                        onResume={(id) => bridge.invoke('download:resume', { ids: [id] })}
-                        onOpenFile={(id) => bridge.invoke('download:openFile', { id })}
-                        onOpenFolder={(id) => bridge.invoke('download:openFolder', { id })}
-                        onScan={(id) => bridge.invoke('download:scan', { id })}
-                        onRemove={(id, deleteFile) => {
-                          bridge.invoke('download:remove', { ids: [id], deleteFile });
-                          if (expandedId === id) setExpandedId(null);
-                        }}
+                        onToggleExpand={handleToggleExpand}
+                        onPause={handlePause}
+                        onResume={handleResume}
+                        onOpenFile={handleOpenFile}
+                        onOpenFolder={handleOpenFolder}
+                        onScan={handleScan}
+                        onRemove={handleRemove}
                       />
                     ) : (
                       <LiquidMultipartRow
@@ -293,16 +304,13 @@ export function App() {
                         expandedId={expandedId}
                         isTr={isTr}
                         copy={copy}
-                        onToggleExpand={(id) => setExpandedId((cur) => (cur === id ? null : id))}
-                        onPause={(id) => bridge.invoke('download:pause', { ids: [id] })}
-                        onResume={(id) => bridge.invoke('download:resume', { ids: [id] })}
-                        onOpenFile={(id) => bridge.invoke('download:openFile', { id })}
-                        onOpenFolder={(id) => bridge.invoke('download:openFolder', { id })}
-                        onScan={(id) => bridge.invoke('download:scan', { id })}
-                        onRemove={(id, deleteFile) => {
-                          bridge.invoke('download:remove', { ids: [id], deleteFile });
-                          if (expandedId === id) setExpandedId(null);
-                        }}
+                        onToggleExpand={handleToggleExpand}
+                        onPause={handlePause}
+                        onResume={handleResume}
+                        onOpenFile={handleOpenFile}
+                        onOpenFolder={handleOpenFolder}
+                        onScan={handleScan}
+                        onRemove={handleRemove}
                       />
                     )
                   )}

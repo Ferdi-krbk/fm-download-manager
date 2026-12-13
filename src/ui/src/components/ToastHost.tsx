@@ -12,16 +12,13 @@ export function ToastHost({ toasts }: { toasts: ToastMessage[] }) {
           return (
             <motion.div
               key={t.id}
-              layout
               initial={{ opacity: 0, y: 12, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.94 }}
               transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-              className="px-3.5 py-2.5 rounded-[12px] flex items-center gap-2 text-[12.5px] font-medium max-w-[320px]"
+              className="px-4 py-2.5 rounded-full liquid-glass flex items-center gap-2 text-[12.5px] font-medium max-w-[320px]"
               style={{
-                background: 'var(--surface)',
                 color: 'var(--ink)',
-                boxShadow: 'var(--shadow-float)',
               }}
             >
               <Icon size={15} style={{ color }} className="shrink-0" />

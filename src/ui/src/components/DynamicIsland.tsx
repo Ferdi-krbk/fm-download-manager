@@ -33,7 +33,22 @@ export function DynamicIsland({
 }: Props) {
   const [expanded, setExpanded] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
+  const capsuleRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number | null>(null);
   const limitMb = Math.round(speedLimitKbps / 1024);
+
+  const handlePointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = capsuleRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      el.style.setProperty('--gx', `${x.toFixed(1)}px`);
+      el.style.setProperty('--gy', `${y.toFixed(1)}px`);
+    });
+  };
 
   useEffect(() => {
     if (!expanded) return;
@@ -75,31 +90,35 @@ export function DynamicIsland({
 
   return (
     <div ref={hostRef} className="relative h-[40px] flex justify-center items-start z-50" data-no-drag="true">
-      {/* Single-Body Morphing Dynamic Island (expands seamlessly over the canvas without shifting layout) */}
+      {/* Single-Body Morphing Dynamic Island (100% GPU expanded body transition) */}
       <motion.div
-        layout
-        whileHover={expanded ? undefined : { scale: 1.03 }}
+        ref={capsuleRef}
+        onMouseMove={handlePointerMove}
+        whileHover={expanded ? undefined : { scale: 1.035, y: -0.5 }}
         whileTap={expanded ? undefined : { scale: 0.96 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 26, mass: 0.85 }}
+        animate={{
+          width: expanded ? 356 : 'auto',
+          borderRadius: expanded ? 28 : 999,
+        }}
+        transition={{ type: 'spring', stiffness: 420, damping: 28, mass: 0.85 }}
         onClick={() => {
           if (!expanded) setExpanded(true);
         }}
-        className={`overflow-hidden text-white ${expanded ? 'cursor-default' : 'cursor-pointer'}`}
+        className={`glass-glint overflow-hidden text-white ${expanded ? 'cursor-default' : 'cursor-pointer'}`}
         style={{
-          width: expanded ? 364 : 'auto',
-          borderRadius: expanded ? 28 : 999,
-          background: 'rgba(18, 18, 25, 0.94)',
-          backdropFilter: 'blur(28px) saturate(185%)',
-          WebkitBackdropFilter: 'blur(28px) saturate(185%)',
-          border: '1px solid rgba(255,255,255,0.13)',
+          background: 'linear-gradient(155deg, rgba(28, 30, 44, 0.82) 0%, rgba(16, 17, 26, 0.86) 100%)',
+          backdropFilter: 'blur(26px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(26px) saturate(190%)',
+          border: activeCount > 0 ? '1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36)' : '1px solid rgba(255,255,255,0.18)',
           boxShadow: expanded
-            ? '0 28px 60px -12px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,255,255,0.16)'
-            : 'var(--shadow-island)',
+            ? '0 26px 56px -12px rgba(0,0,0,0.58), inset 0 1px 1px rgba(255,255,255,0.22)'
+            : activeCount > 0
+              ? '0 10px 28px -6px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.35), var(--shadow-island)'
+              : 'var(--shadow-island)',
         }}
       >
-        {/* Top Row (always present, smoothly reflows when expanded) */}
-        <motion.div
-          layout="position"
+        {/* Top Row */}
+        <div
           className={`h-[40px] flex items-center justify-between gap-3.5 whitespace-nowrap ${expanded ? 'px-4 pt-1' : 'px-4'}`}
         >
           <div className="flex items-center gap-3">
@@ -166,21 +185,21 @@ export function DynamicIsland({
               <Gauge size={13} />
             </span>
           )}
-        </motion.div>
+        </div>
 
         {/* Expanded Body inside the same morphing capsule */}
         <AnimatePresence mode="popLayout">
           {expanded && (
             <motion.div
               key="island-body"
-              initial={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
-              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+              initial={{ opacity: 0, y: -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 440, damping: 30 }}
               className="px-4 pb-4 pt-2"
             >
               {/* Live Bezier Wave */}
-              <div className="rounded-[16px] px-2.5 py-2" style={{ background: 'rgba(255,255,255,0.05)' }}>
+              <div className="rounded-[20px] px-2.5 py-2" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
                 <svg width="324" height="58" viewBox="0 0 324 58" className="w-full overflow-visible">
                   <defs>
                     <linearGradient id="islandSpark" x1="0" y1="0" x2="0" y2="1">

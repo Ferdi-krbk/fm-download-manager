@@ -68,7 +68,7 @@ public partial class App : System.Windows.Application
         _settings = DesktopSettings.Load();
         var data = AppPaths.DataDirectory;
         var tokenStore = new TokenStore(Path.Combine(data, "bridge.token"));
-        var toolPaths = new ToolPaths();
+        var toolPaths = new ToolPaths(ResolveToolsRoot());
 
         var videoEngine = new VideoDownloader(
             ytDlp: () => toolPaths.YtDlpPath is { } p ? new ToolLauncher(p) : null,
@@ -228,6 +228,19 @@ public partial class App : System.Windows.Application
         if (_bridge != null) await _bridge.DisposeAsync();
         _window?.AllowClose();
         Shutdown();
+    }
+
+    private static string? ResolveToolsRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
+        {
+            var toolsDir = Path.Combine(dir.FullName, "Tools");
+            if (File.Exists(Path.Combine(toolsDir, "yt-dlp.exe")) ||
+                File.Exists(Path.Combine(toolsDir, "ffmpeg.exe")))
+                return dir.FullName;
+        }
+        return null;
     }
 
     public static void SetStartup(bool on)

@@ -19,15 +19,13 @@ export function DragDropOverlay({ active, copy }: { active: boolean; copy: CopyD
             animate={{ scale: 1 }}
             exit={{ scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-            className="w-full max-w-[420px] py-10 px-6 rounded-[20px] flex flex-col items-center text-center"
+            className="w-full max-w-[400px] py-10 px-6 rounded-[30px] liquid-glass flex flex-col items-center text-center"
             style={{
-              background: 'var(--surface)',
               border: '2px dashed var(--accent)',
-              boxShadow: 'var(--shadow-float)',
             }}
           >
             <div
-              className="w-12 h-12 rounded-[14px] flex items-center justify-center mb-3"
+              className="w-14 h-14 rounded-full flex items-center justify-center mb-3"
               style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
             >
               <Download size={22} />

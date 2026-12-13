@@ -13,12 +13,23 @@ public partial class WebHostWindow : Window
 {
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     private const int DWMWCP_ROUND = 2;
+    private const int DWMSBT_TRANSIENTWINDOW = 3; // Win11 Acrylic Liquid Glass
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
     private const int HTCAPTION = 2;
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MARGINS
+    {
+        public int Left, Right, Top, Bottom;
+    }
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS pMarInset);
 
     [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
@@ -45,8 +56,14 @@ public partial class WebHostWindow : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd == IntPtr.Zero) return;
+            if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
+                target.BackgroundColor = Colors.Transparent;
+            var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            DwmExtendFrameIntoClientArea(hwnd, ref margins);
             int corner = DWMWCP_ROUND;
             DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+            int backdrop = DWMSBT_TRANSIENTWINDOW;
+            DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
             ApplyWindowTheme(_settings.AppTheme == "dark");
         };
 
@@ -58,12 +75,14 @@ public partial class WebHostWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
-            Background = new SolidColorBrush(isDark ? Color.FromRgb(0x11, 0x11, 0x14) : Colors.White);
+            Background = Brushes.Transparent;
             var hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd != IntPtr.Zero)
             {
                 int dark = isDark ? 1 : 0;
                 DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+                int backdrop = DWMSBT_TRANSIENTWINDOW;
+                DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
             }
         });
     }
@@ -98,6 +117,7 @@ public partial class WebHostWindow : Window
     {
         try
         {
+            WebView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
             var userDataDir = Path.Combine(AppPaths.DataDirectory, "WebView2");
             Directory.CreateDirectory(userDataDir);
             var env = await CoreWebView2Environment.CreateAsync(null, userDataDir);

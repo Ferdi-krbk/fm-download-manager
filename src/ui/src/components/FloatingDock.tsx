@@ -56,6 +56,21 @@ export function FloatingDock({
   const [colorOpen, setColorOpen] = useState(false);
   const [customHex, setCustomHex] = useState(accentColor);
   const dockRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const handleBarMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = barRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      el.style.setProperty('--gx', `${x.toFixed(1)}px`);
+      el.style.setProperty('--gy', `${y.toFixed(1)}px`);
+    });
+  };
 
   useEffect(() => {
     setCustomHex(accentColor);
@@ -250,12 +265,14 @@ export function FloatingDock({
         )}
       </AnimatePresence>
 
-      {/* Main Liquid Glass Dock Pill */}
+      {/* Main Liquid Glass Dock Pill with rAF Specular Spotlight */}
       <motion.div
+        ref={barRef}
+        onMouseMove={handleBarMove}
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-        className="h-[52px] px-2.5 rounded-full liquid-glass flex items-center gap-1 whitespace-nowrap"
+        className="h-[52px] px-2.5 rounded-full liquid-glass glass-glint flex items-center gap-1 whitespace-nowrap"
       >
         {dockTabs.map((tab) => {
           const isCurrent = activeKey === tab.key;
@@ -264,11 +281,11 @@ export function FloatingDock({
             <motion.button
               key={tab.key}
               type="button"
-              whileHover={{ y: -3, scale: 1.06 }}
+              whileHover={{ y: -4, scale: 1.07 }}
               whileTap={{ scale: 0.92 }}
               transition={{ type: 'spring', stiffness: 520, damping: 22 }}
               onClick={tab.onClick}
-              className="relative h-9 px-3.5 rounded-full flex items-center gap-2 text-[12.5px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+              className="relative h-9 px-3.5 rounded-full flex items-center gap-2 text-[12.5px] font-medium cursor-pointer whitespace-nowrap shrink-0 pill-glass-hover"
               style={{ color: isCurrent ? 'var(--ink)' : 'var(--ink-2)' }}
             >
               {isCurrent && (
@@ -297,7 +314,7 @@ export function FloatingDock({
         {/* More Library Categories */}
         <motion.button
           type="button"
-          whileHover={{ y: -3, scale: 1.1 }}
+          whileHover={{ y: -5, scale: 1.12 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
           onClick={() => {
@@ -305,7 +322,7 @@ export function FloatingDock({
             setMoreOpen((v) => !v);
           }}
           title={copy.library}
-          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0"
+          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 pill-glass-hover"
           style={{
             background: isMoreActive ? 'var(--accent-soft)' : 'transparent',
             color: isMoreActive ? 'var(--accent)' : 'var(--ink-2)',
@@ -319,12 +336,12 @@ export function FloatingDock({
         {/* Theme Toggle */}
         <motion.button
           type="button"
-          whileHover={{ y: -3, scale: 1.12 }}
+          whileHover={{ y: -5, scale: 1.12 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
           onClick={onToggleTheme}
           title={theme === 'light' ? copy.themeDark : copy.themeLight}
-          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 hover:bg-[var(--surface-hover)]"
+          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 pill-glass-hover"
           style={{ color: 'var(--ink-2)' }}
         >
           <motion.div
@@ -340,7 +357,7 @@ export function FloatingDock({
         {/* Accent Color Orb */}
         <motion.button
           type="button"
-          whileHover={{ y: -3, scale: 1.12 }}
+          whileHover={{ y: -5, scale: 1.12 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
           onClick={() => {
@@ -348,7 +365,7 @@ export function FloatingDock({
             setColorOpen((v) => !v);
           }}
           title={copy.accentColor}
-          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 hover:bg-[var(--surface-hover)]"
+          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 pill-glass-hover"
           style={{ color: 'var(--accent)' }}
         >
           <Palette size={15.5} />
@@ -357,12 +374,12 @@ export function FloatingDock({
         {/* Settings */}
         <motion.button
           type="button"
-          whileHover={{ y: -3, scale: 1.12, rotate: 24 }}
+          whileHover={{ y: -5, scale: 1.12, rotate: 24 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
           onClick={onOpenSettings}
           title={copy.settingsTitle}
-          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 hover:bg-[var(--surface-hover)]"
+          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 pill-glass-hover"
           style={{ color: 'var(--ink-2)' }}
         >
           <Settings size={15} />
@@ -373,12 +390,12 @@ export function FloatingDock({
         {/* Add URL Circle */}
         <motion.button
           type="button"
-          whileHover={{ y: -3, scale: 1.12 }}
+          whileHover={{ y: -5, scale: 1.12 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
           onClick={onOpenAdd}
           title={`${copy.addUrl} (Ctrl+N)`}
-          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 hover:bg-[var(--surface-hover)]"
+          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 pill-glass-hover"
           style={{
             background: 'var(--surface-tint)',
             color: 'var(--ink)',

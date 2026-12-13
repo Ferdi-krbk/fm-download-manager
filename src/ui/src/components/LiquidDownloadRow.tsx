@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -31,7 +31,7 @@ interface Props {
   onRemove: (id: string, deleteFile: boolean) => void;
 }
 
-export function LiquidDownloadRow({
+export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   item,
   index = 0,
   expanded,
@@ -55,7 +55,8 @@ export function LiquidDownloadRow({
 
   const canPause = isDownloading || isQueued;
   const canResume = isPaused || isFailed;
-  const pct = Math.round(Math.max(0, Math.min(1, item.progress)) * 100);
+  const clamped = Math.max(0, Math.min(1, item.progress));
+  const pct = Math.round(clamped * 100);
   const host = extractHost(item.url);
 
   const liquidBackground = isFailed
@@ -85,49 +86,59 @@ export function LiquidDownloadRow({
 
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 16, scale: 0.975 }}
+      initial={{ opacity: 0, y: 12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 28, scale: 0.96, transition: { duration: 0.18 } }}
-      whileHover={{ scale: 1.006 }}
+      exit={{ opacity: 0, x: 24, scale: 0.96, transition: { duration: 0.16 } }}
       transition={{
         type: 'spring',
-        stiffness: 400,
-        damping: 30,
-        delay: Math.min(index * 0.045, 0.25),
+        stiffness: 440,
+        damping: 32,
+        delay: Math.min(index * 0.03, 0.18),
       }}
-      className="group relative rounded-[22px] overflow-hidden transition-shadow"
+      className="group glass-row relative overflow-hidden"
       style={{
-        background: isCompleted && !expanded ? 'transparent' : 'var(--surface-tint)',
+        background: isCompleted && !expanded ? 'transparent' : 'var(--surface)',
         boxShadow: expanded
           ? 'var(--shadow-card), 0 0 0 1.5px var(--accent-ring)'
           : isCompleted
             ? 'none'
-            : '0 0 0 1px var(--border)',
+            : undefined,
+        borderColor: isCompleted && !expanded ? 'transparent' : undefined,
       }}
     >
-      {/* Silky Left-to-Right Liquid Progress Wash (non-completed items) */}
-      {!isCompleted && pct > 0 && (
-        <motion.div
-          className={`absolute inset-y-0 left-0 pointer-events-none overflow-hidden ${isDownloading ? 'liquid-shimmer' : ''}`}
-          initial={false}
-          animate={{ width: `${pct}%` }}
-          transition={{ type: 'spring', stiffness: 210, damping: 28 }}
-          style={{ background: liquidBackground }}
-        >
-          {/* Glowing vertical meniscus edge + soft radial aura */}
+      {/* 100% GPU Composite Silky Liquid Progress Wash */}
+      {!isCompleted && clamped > 0 && (
+        <>
+          <div
+            className={`absolute inset-0 origin-left pointer-events-none overflow-hidden ${isDownloading ? 'liquid-shimmer' : ''}`}
+            style={{
+              background: liquidBackground,
+              transform: `scaleX(${clamped})`,
+              transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+              willChange: 'transform',
+            }}
+          />
           {pct < 100 && (
             <div
-              className="absolute right-0 inset-y-0 w-[2.5px]"
+              className="absolute inset-0 pointer-events-none"
               style={{
-                background: meniscusColor,
-                boxShadow: isDownloading
-                  ? `0 0 14px 2px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45)`
-                  : 'none',
+                transform: `translate3d(${(clamped * 100).toFixed(2)}%, 0, 0)`,
+                transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                willChange: 'transform',
               }}
-            />
+            >
+              <div
+                className="w-[2.5px] h-full -ml-[2.5px]"
+                style={{
+                  background: meniscusColor,
+                  boxShadow: isDownloading
+                    ? '0 0 14px 2px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45)'
+                    : 'none',
+                }}
+              />
+            </div>
           )}
-        </motion.div>
+        </>
       )}
 
       {/* Main Row */}
@@ -136,7 +147,7 @@ export function LiquidDownloadRow({
         onDoubleClick={() => {
           if (isCompleted) onOpenFile(item.id);
         }}
-        className={`relative z-10 px-4 py-3 flex items-center gap-3.5 cursor-pointer rounded-[22px] transition-colors ${
+        className={`relative z-10 px-4 py-3 flex items-center gap-3.5 cursor-pointer rounded-[26px] transition-colors ${
           isCompleted ? 'hover:bg-[var(--surface-hover)]' : ''
         }`}
       >
@@ -157,61 +168,53 @@ export function LiquidDownloadRow({
           </div>
         </div>
 
-        {/* Hover Quick Controls */}
+        {/* Hover Quick Controls (GPU rounded pill glass, zero backdrop-filter churn) */}
         <div
           className="flex items-center gap-1 opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 shrink-0"
           onClick={(e) => e.stopPropagation()}
         >
           {canPause && (
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.88 }}
               onClick={() => onPause(item.id)}
               title={copy.pause}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
               style={{ color: 'var(--ink)' }}
             >
               <Pause size={13.5} />
-            </motion.button>
+            </button>
           )}
           {canResume && (
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.88 }}
               onClick={() => onResume(item.id)}
               title={copy.resume}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
               style={{ color: 'var(--accent)' }}
             >
               <Play size={13.5} />
-            </motion.button>
+            </button>
           )}
           {isCompleted && (
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.88 }}
               onClick={() => onOpenFile(item.id)}
               title={copy.openFile}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
               style={{ color: 'var(--ink)' }}
             >
               <ExternalLink size={13.5} />
-            </motion.button>
+            </button>
           )}
-          <motion.button
+          <button
             type="button"
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.88 }}
             onClick={() => onOpenFolder(item.id)}
             title={copy.openFolder}
-            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer liquid-glass"
+            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
             style={{ color: 'var(--ink)' }}
           >
             <FolderOpen size={13.5} />
-          </motion.button>
+          </button>
         </div>
 
         {/* Right Telemetry / Status Badge */}
@@ -227,15 +230,18 @@ export function LiquidDownloadRow({
             </div>
           ) : isCompleted ? (
             <div className="flex justify-end">
-              <motion.span
-                initial={{ scale: 0.4, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                className="w-6 h-6 rounded-full inline-flex items-center justify-center text-white shadow-sm"
-                style={{ background: '#22C55E' }}
-              >
-                <Check size={13.5} strokeWidth={2.7} />
-              </motion.span>
+              <span className="relative inline-flex items-center justify-center">
+                <span className="check-ripple absolute inset-0 rounded-full border-2 border-[#22C55E] pointer-events-none" />
+                <motion.span
+                  initial={{ scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                  className="relative w-6 h-6 rounded-full inline-flex items-center justify-center text-white shadow-sm"
+                  style={{ background: '#22C55E' }}
+                >
+                  <Check size={13.5} strokeWidth={2.7} />
+                </motion.span>
+              </span>
             </div>
           ) : isFailed ? (
             <span
@@ -272,7 +278,7 @@ export function LiquidDownloadRow({
               animate={{ y: 0 }}
               exit={{ y: -4 }}
               transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-              className="mx-4 mb-3.5 p-3.5 rounded-[18px] space-y-3"
+              className="mx-4 mb-3.5 p-3.5 rounded-[24px] space-y-3"
               style={{
                 background: 'var(--bg-elevated)',
                 border: '1px solid var(--border)',
@@ -289,7 +295,7 @@ export function LiquidDownloadRow({
               {/* URL + Save path */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11.5px]">
                 <div
-                  className="px-3 py-2 rounded-[12px] flex items-center justify-between gap-2 min-w-0"
+                  className="px-3.5 py-2 rounded-full flex items-center justify-between gap-2 min-w-0"
                   style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)' }}
                 >
                   <span className="font-mono truncate select-text" style={{ color: 'var(--ink-2)' }}>
@@ -298,7 +304,7 @@ export function LiquidDownloadRow({
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="shrink-0 flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap"
+                    className="shrink-0 flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap pill-glass-hover px-2 py-0.5"
                     style={{ color: 'var(--accent)' }}
                   >
                     {copied ? <Check size={12} /> : <Copy size={12} />}
@@ -307,7 +313,7 @@ export function LiquidDownloadRow({
                 </div>
 
                 <div
-                  className="px-3 py-2 rounded-[12px] font-mono truncate select-text"
+                  className="px-3.5 py-2 rounded-full font-mono truncate select-text"
                   style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
                   title={item.savePath || item.directory}
                 >
@@ -344,7 +350,7 @@ export function LiquidDownloadRow({
       </AnimatePresence>
     </motion.div>
   );
-}
+});
 
 function MetaPill({ label, accent }: { label: string; accent?: boolean }) {
   return (

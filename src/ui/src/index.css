@@ -1,19 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f6f6fa;
-  --bg-elevated: #ffffff;
-  --surface: #ffffff;
-  --surface-tint: rgba(17, 17, 24, 0.035);
-  --surface-hover: rgba(17, 17, 24, 0.055);
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.9);
-  --glass-outer: rgba(17, 17, 24, 0.07);
-  --border: rgba(17, 17, 24, 0.08);
-  --border-strong: rgba(17, 17, 24, 0.16);
-  --ink: #111116;
-  --ink-2: #5b5b66;
-  --ink-3: #8a8a96;
+  --bg: transparent;
+  --canvas-bg: radial-gradient(120% 100% at 12% 0%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.14) 0%, transparent 48%),
+    radial-gradient(95% 95% at 88% 8%, rgba(56, 189, 248, 0.14) 0%, transparent 46%),
+    radial-gradient(90% 90% at 50% 100%, rgba(168, 85, 247, 0.10) 0%, transparent 52%),
+    linear-gradient(155deg, rgba(247, 248, 253, 0.94) 0%, rgba(238, 242, 250, 0.92) 50%, rgba(246, 242, 252, 0.95) 100%);
+  --canvas-desktop: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(244, 247, 254, 0.46) 55%,
+    rgba(250, 244, 252, 0.52) 100%
+  );
+  --bg-elevated: rgba(255, 255, 255, 0.84);
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-tint: rgba(255, 255, 255, 0.44);
+  --surface-hover: rgba(255, 255, 255, 0.78);
+  --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.52) 100%);
+  --glass-border: rgba(255, 255, 255, 0.88);
+  --glass-outer: rgba(255, 255, 255, 0.72);
+  --border: rgba(17, 17, 28, 0.08);
+  --border-strong: rgba(17, 17, 28, 0.16);
+  --ink: #111118;
+  --ink-2: #525260;
+  --ink-3: #838392;
 
   --accent: #ff2e93;
   --accent-r: 255;
@@ -31,29 +41,45 @@
   --danger: #ef4444;
   --danger-soft: rgba(239, 68, 68, 0.14);
 
-  --shadow-glass: 0 18px 44px -12px rgba(17, 17, 26, 0.16), 0 4px 14px -2px rgba(17, 17, 26, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --shadow-island: 0 16px 36px -8px rgba(10, 10, 18, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --shadow-card: 0 2px 10px -2px rgba(17, 17, 24, 0.05), 0 0 0 1px rgba(17, 17, 24, 0.05);
+  --pill-hover-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.56) 100%);
+  --pill-hover-shadow: 0 6px 16px -4px rgba(17, 17, 28, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(17, 17, 28, 0.05);
+
+  --shadow-glass: 0 18px 42px -12px rgba(17, 17, 28, 0.18), 0 4px 14px -2px rgba(17, 17, 28, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(17, 17, 28, 0.04);
+  --shadow-island: 0 14px 34px -8px rgba(12, 12, 22, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  --shadow-card: 0 4px 16px -4px rgba(17, 17, 28, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.86);
 }
 
 :root[data-theme="dark"] {
-  --bg: #0d0d12;
-  --bg-elevated: #16161d;
-  --surface: #181820;
-  --surface-tint: rgba(255, 255, 255, 0.045);
-  --surface-hover: rgba(255, 255, 255, 0.075);
-  --glass-bg: rgba(26, 26, 35, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.11);
-  --glass-outer: rgba(255, 255, 255, 0.08);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --ink: #f5f5f8;
-  --ink-2: #a0a0ae;
-  --ink-3: #6c6c7a;
+  --bg: transparent;
+  --canvas-bg: radial-gradient(110% 95% at 15% 0%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.18) 0%, transparent 50%),
+    radial-gradient(95% 95% at 88% 10%, rgba(56, 189, 248, 0.15) 0%, transparent 48%),
+    radial-gradient(90% 90% at 50% 100%, rgba(168, 85, 247, 0.14) 0%, transparent 52%),
+    linear-gradient(155deg, rgba(16, 17, 24, 0.95) 0%, rgba(12, 13, 19, 0.96) 100%);
+  --canvas-desktop: linear-gradient(
+    160deg,
+    rgba(22, 23, 32, 0.62) 0%,
+    rgba(14, 15, 22, 0.54) 55%,
+    rgba(19, 17, 28, 0.58) 100%
+  );
+  --bg-elevated: rgba(28, 29, 40, 0.88);
+  --surface: rgba(34, 36, 48, 0.54);
+  --surface-tint: rgba(255, 255, 255, 0.055);
+  --surface-hover: rgba(255, 255, 255, 0.10);
+  --glass-bg: linear-gradient(145deg, rgba(44, 46, 62, 0.72) 0%, rgba(24, 25, 36, 0.60) 100%);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-outer: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.20);
+  --ink: #f6f6fb;
+  --ink-2: #ababc0;
+  --ink-3: #757589;
 
-  --shadow-glass: 0 22px 48px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.11);
-  --shadow-island: 0 18px 40px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --pill-hover-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+  --pill-hover-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+
+  --shadow-glass: 0 22px 48px -12px rgba(0, 0, 0, 0.68), inset 0 1px 1px rgba(255, 255, 255, 0.18), inset 0 -1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-island: 0 18px 40px -8px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.16);
+  --shadow-card: 0 6px 18px -6px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.10);
 }
 
 * {
@@ -69,7 +95,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
+  background: transparent;
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "Inter", system-ui, sans-serif;
   font-size: 13px;
@@ -86,18 +112,104 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+/* Main window glass canvas: browser shows pearlescent frosted backdrop, desktop reveals Win11 Acrylic */
+.app-canvas {
+  background: var(--canvas-bg);
+  position: relative;
+}
+
+html.is-desktop .app-canvas {
+  background: var(--canvas-desktop);
+}
+
+.app-canvas::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55);
+  z-index: 60;
+}
+
+:root[data-theme="dark"] .app-canvas::before {
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+/* Floating frosted glass overlays (Dynamic Island, Dock, Modals, Popovers) */
 .liquid-glass {
   background: var(--glass-bg);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
   border: 1px solid var(--glass-outer);
   box-shadow: var(--shadow-glass);
+  transform: translateZ(0);
+}
+
+/* Pointer-tracking refractive glint overlay */
+.glass-glint {
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-glint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    180px circle at var(--gx, 50%) var(--gy, 0%),
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.08) 40%,
+    transparent 70%
+  );
+}
+
+.glass-glint:hover::after {
+  opacity: 1;
+}
+
+/* Zero-lag GPU-only rounded Liquid Glass pill hover (no backdrop-filter churn inside scrolling lists) */
+.pill-glass-hover {
+  border-radius: 9999px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, box-shadow 180ms ease, color 150ms ease;
+  will-change: transform;
+}
+
+.pill-glass-hover:hover {
+  background: var(--pill-hover-bg);
+  box-shadow: var(--pill-hover-shadow);
+  transform: translateY(-1px) scale(1.03);
+}
+
+.pill-glass-hover:active {
+  transform: scale(0.95);
+}
+
+/* Translucent row lens card without stacking multiple backdrop-filter passes */
+.glass-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  border-radius: 26px;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, box-shadow 220ms ease, border-color 180ms ease;
+  will-change: transform;
+}
+
+.glass-row:hover {
+  background: var(--surface-hover);
+  border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22);
+  box-shadow: 0 12px 28px -10px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.18), var(--shadow-card);
+  transform: translateY(-1.5px);
 }
 
 /* Tactile thin pill scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -107,22 +219,23 @@ textarea {
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: 999px;
-  border: 2px solid transparent;
+  border: 1.5px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ink-3);
-  border: 2px solid transparent;
+  border: 1.5px solid transparent;
   background-clip: content-box;
 }
 
+/* 100% GPU compositor keyframes */
 @keyframes liquid-shimmer {
   0% {
-    transform: translateX(-110%);
+    transform: translate3d(-110%, 0, 0);
   }
   100% {
-    transform: translateX(260%);
+    transform: translate3d(260%, 0, 0);
   }
 }
 
@@ -134,10 +247,11 @@ textarea {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.36) 50%,
     transparent 100%
   );
-  animation: liquid-shimmer 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: liquid-shimmer 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
 }
 
 @keyframes eq-bar {
@@ -154,17 +268,36 @@ textarea {
 
 .eq-bar {
   transform-origin: center;
-  animation: eq-bar 0.95s ease-in-out infinite;
+  animation: eq-bar 0.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes check-ripple {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.check-ripple {
+  animation: check-ripple 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-shimmer::after,
-  .eq-bar {
+  .eq-bar,
+  .check-ripple {
     animation: none;
   }
 }
 
 :root[data-motion="off"] .liquid-shimmer::after,
-:root[data-motion="off"] .eq-bar {
+:root[data-motion="off"] .eq-bar,
+:root[data-motion="off"] .check-ripple {
   animation: none;
 }

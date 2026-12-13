@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronUp, Gauge, Pause, Play } from 'lucide-react';
 import type { CopyDict } from '../lib/i18n';
@@ -19,6 +19,179 @@ interface Props {
 
 const EQ_HEIGHTS = [0.45, 0.85, 0.55, 1, 0.7, 0.95, 0.5, 0.8, 0.4];
 
+function readAccentRgb(): [number, number, number] {
+  const styles = getComputedStyle(document.documentElement);
+  const r = parseInt(styles.getPropertyValue('--accent-r').trim() || '255', 10);
+  const g = parseInt(styles.getPropertyValue('--accent-g').trim() || '46', 10);
+  const b = parseInt(styles.getPropertyValue('--accent-b').trim() || '147', 10);
+  return [r, g, b];
+}
+
+interface WaveCanvasProps {
+  totalSpeed: number;
+  speedHistory: number[];
+}
+
+function LiveWaveCanvas({ totalSpeed, speedHistory }: WaveCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const latestSpeedRef = useRef(totalSpeed);
+  const historyRef = useRef(speedHistory);
+  const accentRgbRef = useRef<[number, number, number]>([255, 46, 147]);
+
+  useEffect(() => {
+    latestSpeedRef.current = totalSpeed;
+  }, [totalSpeed]);
+
+  useEffect(() => {
+    historyRef.current = speedHistory;
+  }, [speedHistory]);
+
+  useEffect(() => {
+    accentRgbRef.current = readAccentRgb();
+    const observer = new MutationObserver(() => {
+      accentRgbRef.current = readAccentRgb();
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style', 'data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const SAMPLE_COUNT = 72;
+    const raw = historyRef.current.length > 1 ? historyRef.current : [latestSpeedRef.current, latestSpeedRef.current];
+    const samples: number[] = [];
+    for (let i = 0; i < SAMPLE_COUNT; i++) {
+      const t = (i / (SAMPLE_COUNT - 1)) * (raw.length - 1);
+      const i0 = Math.floor(t);
+      const i1 = Math.min(raw.length - 1, i0 + 1);
+      const frac = t - i0;
+      samples.push(raw[i0] + (raw[i1] - raw[i0]) * frac);
+    }
+
+    let currentSmoothed = latestSpeedRef.current;
+    let displayMax = Math.max(...samples, latestSpeedRef.current, 512 * 1024);
+    let scrollPx = 0;
+    let prevTime = performance.now();
+    let rafId = 0;
+
+    const renderFrame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+      prevTime = now;
+
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = canvas.clientWidth || 304;
+      const cssH = canvas.clientHeight || 64;
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const speedAlpha = 1 - Math.exp(-dt * 4.2);
+      currentSmoothed += (latestSpeedRef.current - currentSmoothed) * speedAlpha;
+
+      const stepPx = cssW / (SAMPLE_COUNT - 2);
+      scrollPx += 36 * dt;
+      while (scrollPx >= stepPx) {
+        scrollPx -= stepPx;
+        samples.shift();
+        samples.push(currentSmoothed);
+      }
+
+      const peak = Math.max(...samples, currentSmoothed, 512 * 1024);
+      const maxAlpha = 1 - Math.exp(-dt * 3.0);
+      displayMax += (peak - displayMax) * maxAlpha;
+
+      const [r, g, b] = accentRgbRef.current;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      const padTop = 9;
+      const padBottom = 6;
+      const plotH = cssH - padTop - padBottom;
+      const pts: { x: number; y: number }[] = [];
+
+      for (let i = 0; i < samples.length; i++) {
+        const x = i * stepPx - scrollPx;
+        const norm = Math.max(0, Math.min(1, samples[i] / Math.max(1, displayMax)));
+        const y = padTop + plotH * (1 - norm);
+        pts.push({ x, y });
+      }
+      const headNorm = Math.max(0, Math.min(1, currentSmoothed / Math.max(1, displayMax)));
+      const tipX = cssW - 4;
+      const tipY = padTop + plotH * (1 - headNorm);
+      pts.push({ x: tipX, y: tipY });
+
+      if (pts.length >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, cssH);
+        ctx.lineTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const xc = (pts[i].x + pts[i + 1].x) / 2;
+          const yc = (pts[i].y + pts[i + 1].y) / 2;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x, last.y);
+        ctx.lineTo(last.x, cssH);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(0, padTop, 0, cssH);
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.34)`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.01)`);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const xc = (pts[i].x + pts[i + 1].x) / 2;
+          const yc = (pts[i].y + pts[i + 1].y) / 2;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+        }
+        ctx.lineTo(last.x, last.y);
+        ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        if (latestSpeedRef.current > 0 || currentSmoothed > 1024) {
+          const pulse = 0.5 + 0.5 * Math.sin(now * 0.005);
+          ctx.beginPath();
+          ctx.arc(last.x, last.y, 6 + pulse * 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(0.24 - pulse * 0.08).toFixed(3)})`;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(last.x, last.y, 3, 0, Math.PI * 2);
+          ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
+    rafId = requestAnimationFrame(renderFrame);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  return <canvas ref={canvasRef} className="w-full h-[64px] block" />;
+}
+
 export function DynamicIsland({
   copy,
   isTr,
@@ -32,13 +205,15 @@ export function DynamicIsland({
   onResumeAll,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [sliderDragging, setSliderDragging] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
-  const capsuleRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
   const limitMb = Math.round(speedLimitKbps / 1024);
+  const sliderPct = Math.max(0, Math.min(100, (limitMb / 50) * 100));
 
-  const handlePointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = capsuleRef.current;
+  const updateGlint = (el: HTMLElement | null, e: React.MouseEvent<HTMLElement>) => {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -68,187 +243,242 @@ export function DynamicIsland({
     };
   }, [expanded]);
 
-  const spark = useMemo(() => {
-    const samples = speedHistory.length > 1 ? speedHistory : [0, 0];
-    const w = 324;
-    const h = 58;
-    const max = Math.max(...samples, 512 * 1024);
-    const step = w / (samples.length - 1);
-    const pts = samples.map((v, i) => ({
-      x: i * step,
-      y: Math.max(4, Math.min(h - 4, h - (v / max) * (h - 8) - 4)),
-    }));
-    let line = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-    for (let i = 1; i < pts.length; i++) {
-      const p0 = pts[i - 1];
-      const p1 = pts[i];
-      const cx = (p0.x + p1.x) / 2;
-      line += ` C ${cx.toFixed(1)} ${p0.y.toFixed(1)}, ${cx.toFixed(1)} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-    }
-    return { line, area: `${line} L ${w} ${h} L 0 ${h} Z`, tip: pts[pts.length - 1] };
-  }, [speedHistory]);
+  const statusContent = activeCount > 0 ? (
+    <>
+      <div className="flex items-center gap-[2.5px] h-4" aria-hidden="true">
+        {EQ_HEIGHTS.map((ratio, idx) => (
+          <span
+            key={idx}
+            className="eq-bar w-[2.5px] rounded-full"
+            style={{
+              height: `${Math.round(ratio * 14)}px`,
+              background: 'var(--accent)',
+              animationDelay: `${idx * 85}ms`,
+            }}
+          />
+        ))}
+      </div>
+      <span
+        className="tabular-nums text-[13px] font-semibold tracking-[-0.015em]"
+        style={{ color: 'var(--island-ink)' }}
+      >
+        {formatSpeed(totalSpeed)}
+      </span>
+      <span
+        className="text-[12px] font-medium"
+        style={{ color: 'var(--island-ink-muted)' }}
+      >
+        {activeCount} {copy.active.toLowerCase()}
+      </span>
+    </>
+  ) : (
+    <>
+      <span
+        className="w-2 h-2 rounded-full shrink-0"
+        style={{ background: limitMb > 0 ? 'var(--accent)' : '#10B981' }}
+      />
+      <span
+        className="text-[13px] font-semibold tracking-[-0.015em]"
+        style={{ color: 'var(--island-ink)' }}
+      >
+        {isTr ? 'Hazır' : 'Ready'}
+      </span>
+      {limitMb > 0 && (
+        <span
+          className="tabular-nums text-[12px] font-medium"
+          style={{ color: 'var(--island-ink-muted)' }}
+        >
+          · {limitMb} MB/s
+        </span>
+      )}
+    </>
+  );
 
   return (
     <div ref={hostRef} className="relative h-[40px] flex justify-center items-start z-50" data-no-drag="true">
-      {/* Single-Body Morphing Dynamic Island (100% GPU expanded body transition) */}
-      <motion.div
-        ref={capsuleRef}
-        onMouseMove={handlePointerMove}
+      {/* Collapsed Compact Pill (fixed layout, pure GPU transform/opacity fade on expand) */}
+      <motion.button
+        ref={pillRef}
+        type="button"
+        onMouseMove={(e) => updateGlint(pillRef.current, e)}
+        onClick={() => setExpanded(true)}
         whileHover={expanded ? undefined : { scale: 1.035, y: -0.5 }}
         whileTap={expanded ? undefined : { scale: 0.96 }}
         animate={{
-          width: expanded ? 356 : 'auto',
-          borderRadius: expanded ? 28 : 999,
+          opacity: expanded ? 0 : 1,
+          scale: expanded ? 0.92 : 1,
         }}
-        transition={{ type: 'spring', stiffness: 420, damping: 28, mass: 0.85 }}
-        onClick={() => {
-          if (!expanded) setExpanded(true);
-        }}
-        className={`glass-glint overflow-hidden text-white ${expanded ? 'cursor-default' : 'cursor-pointer'}`}
+        transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+        className={`glass-glint h-[40px] px-4 rounded-full flex items-center gap-3.5 whitespace-nowrap cursor-pointer ${
+          expanded ? 'pointer-events-none' : ''
+        }`}
         style={{
-          background: 'linear-gradient(155deg, rgba(28, 30, 44, 0.82) 0%, rgba(16, 17, 26, 0.86) 100%)',
-          backdropFilter: 'blur(26px) saturate(190%)',
-          WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-          border: activeCount > 0 ? '1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36)' : '1px solid rgba(255,255,255,0.18)',
-          boxShadow: expanded
-            ? '0 26px 56px -12px rgba(0,0,0,0.58), inset 0 1px 1px rgba(255,255,255,0.22)'
-            : activeCount > 0
-              ? '0 10px 28px -6px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.35), var(--shadow-island)'
-              : 'var(--shadow-island)',
+          willChange: 'transform, opacity',
+          color: 'var(--island-ink)',
+          background: 'var(--island-bg)',
+          backdropFilter: 'blur(18px) saturate(185%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(185%)',
+          border: '1px solid var(--island-border)',
+          boxShadow: 'var(--island-shadow)',
         }}
       >
-        {/* Top Row */}
-        <div
-          className={`h-[40px] flex items-center justify-between gap-3.5 whitespace-nowrap ${expanded ? 'px-4 pt-1' : 'px-4'}`}
+        <div className="flex items-center gap-2.5">{statusContent}</div>
+        <span
+          className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+          style={{
+            background: limitMb > 0 ? 'var(--accent-soft)' : 'var(--island-surface)',
+            color: limitMb > 0 ? 'var(--accent)' : 'var(--island-ink-muted)',
+          }}
         >
-          <div className="flex items-center gap-3">
-            {activeCount > 0 ? (
-              <>
-                <div className="flex items-center gap-[2.5px] h-4" aria-hidden="true">
-                  {EQ_HEIGHTS.map((ratio, idx) => (
-                    <span
-                      key={idx}
-                      className="eq-bar w-[2.5px] rounded-full"
-                      style={{
-                        height: `${Math.round(ratio * 15)}px`,
-                        background: 'var(--accent)',
-                        animationDelay: `${idx * 85}ms`,
-                      }}
-                    />
-                  ))}
-                </div>
-                <span className="tabular-nums text-[13.5px] font-semibold tracking-tight text-white">
-                  {formatSpeed(totalSpeed)}
-                </span>
-                <span className="text-[12px] text-white/60 font-medium">
-                  {activeCount} {copy.active.toLowerCase()}
-                </span>
-              </>
-            ) : (
-              <>
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ background: limitMb > 0 ? 'var(--accent)' : '#10B981' }}
-                />
-                <span className="text-[12.5px] font-medium text-white/90">
-                  {isTr ? 'Hazır' : 'Ready'}
-                </span>
-                {limitMb > 0 && (
-                  <span className="tabular-nums text-[11.5px] text-white/60">
-                    · {limitMb} MB/s
-                  </span>
-                )}
-              </>
-            )}
-          </div>
+          <Gauge size={13} />
+        </span>
+      </motion.button>
 
-          {expanded ? (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.88 }}
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpanded(false);
-              }}
-              className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-white/10 hover:bg-white/20 text-white/80"
-            >
-              <ChevronUp size={14} />
-            </motion.button>
-          ) : (
-            <span
-              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-              style={{
-                background: limitMb > 0 ? 'var(--accent-soft)' : 'rgba(255,255,255,0.09)',
-                color: limitMb > 0 ? 'var(--accent)' : 'rgba(255,255,255,0.75)',
-              }}
-            >
-              <Gauge size={13} />
-            </span>
-          )}
-        </div>
-
-        {/* Expanded Body inside the same morphing capsule */}
-        <AnimatePresence mode="popLayout">
-          {expanded && (
+      {/* Expanded Fixed-Geometry Glass Popover (centered by outer wrapper; 100% GPU transform/opacity inside) */}
+      <AnimatePresence>
+        {expanded && (
+          <div key="island-expanded" className="absolute top-0 left-1/2 -translate-x-1/2 w-[356px] pointer-events-none">
             <motion.div
-              key="island-body"
-              initial={{ opacity: 0, y: -8, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.97 }}
-              transition={{ type: 'spring', stiffness: 440, damping: 30 }}
-              className="px-4 pb-4 pt-2"
+              ref={panelRef}
+              onMouseMove={(e) => updateGlint(panelRef.current, e)}
+              initial={{ opacity: 0, scaleX: 0.62, scaleY: 0.36, y: -4 }}
+              animate={{ opacity: 1, scaleX: 1, scaleY: 1, y: 0 }}
+              exit={{ opacity: 0, scaleX: 0.68, scaleY: 0.42, y: -4 }}
+              transition={{ type: 'spring', stiffness: 480, damping: 32, mass: 0.72 }}
+              className="glass-glint pointer-events-auto w-full rounded-[28px] overflow-hidden cursor-default"
+              style={{
+                transformOrigin: 'top center',
+                willChange: 'transform, opacity',
+                color: 'var(--island-ink)',
+                background: 'var(--island-bg)',
+                backdropFilter: 'blur(18px) saturate(185%)',
+                WebkitBackdropFilter: 'blur(18px) saturate(185%)',
+                border: '1px solid var(--island-border)',
+                boxShadow: 'var(--shadow-glass)',
+              }}
             >
-              {/* Live Bezier Wave */}
-              <div className="rounded-[20px] px-2.5 py-2" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <svg width="324" height="58" viewBox="0 0 324 58" className="w-full overflow-visible">
-                  <defs>
-                    <linearGradient id="islandSpark" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.36" />
-                      <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path d={spark.area} fill="url(#islandSpark)" />
-                  <path d={spark.line} fill="none" stroke="var(--accent)" strokeWidth="2.1" strokeLinecap="round" />
-                  {totalSpeed > 0 && (
-                    <>
-                      <circle cx={spark.tip.x} cy={spark.tip.y} r="6.5" fill="var(--accent)" fillOpacity="0.3" />
-                      <circle cx={spark.tip.x} cy={spark.tip.y} r="3" fill="var(--accent)" />
-                    </>
-                  )}
-                </svg>
+            {/* Header Row */}
+            <div className="h-[44px] px-4 pt-1 flex items-center justify-between gap-3.5 whitespace-nowrap">
+              <div className="flex items-center gap-2.5">{statusContent}</div>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.88 }}
+                onClick={() => setExpanded(false)}
+                className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover"
+                style={{ background: 'var(--island-surface)', color: 'var(--island-ink-muted)' }}
+              >
+                <ChevronUp size={14} />
+              </motion.button>
+            </div>
+
+            <div className="px-4 pb-4 pt-2">
+              {/* 60-120fps Continuous Flowing Liquid Wave */}
+              <div
+                className="rounded-[22px] px-2 py-1.5 overflow-hidden"
+                style={{
+                  background: 'var(--island-surface)',
+                  border: '1px solid var(--border)',
+                  boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.05)',
+                }}
+              >
+                <LiveWaveCanvas totalSpeed={totalSpeed} speedHistory={speedHistory} />
               </div>
 
-              {/* Speed Limit Slider */}
-              <div className="mt-3 space-y-1.5">
-                <div className="flex items-center justify-between text-[11.5px]">
-                  <span className="text-white/65">{copy.speedLimit}</span>
-                  <span className="tabular-nums font-semibold" style={{ color: 'var(--accent)' }}>
+              {/* Custom Apple Liquid Glass Speed Limit Slider */}
+              <div className="mt-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span
+                    className="text-[12.5px] font-semibold tracking-[-0.015em]"
+                    style={{ color: 'var(--island-ink)' }}
+                  >
+                    {copy.speedLimit}
+                  </span>
+                  <span
+                    className="tabular-nums px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold"
+                    style={{
+                      background: limitMb > 0 ? 'var(--accent-soft)' : 'var(--island-surface)',
+                      color: limitMb > 0 ? 'var(--accent)' : 'var(--island-ink-muted)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
                     {limitMb > 0 ? `${limitMb} MB/s` : copy.unlimited}
                   </span>
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={50}
-                  value={limitMb}
-                  onChange={(e) => onChangeSpeedLimit(Number(e.target.value) * 1024)}
-                  className="w-full accent-[var(--accent)] cursor-pointer"
-                />
+
+                <div className="relative h-7 flex items-center select-none group/slider">
+                  {/* Recessed Frosted Glass Track */}
+                  <div
+                    className="w-full h-[9px] rounded-full overflow-hidden relative"
+                    style={{
+                      background: 'var(--island-surface)',
+                      border: '1px solid var(--border)',
+                      boxShadow: 'inset 0 1px 2px rgba(17, 17, 28, 0.10)',
+                    }}
+                  >
+                    {/* Glowing Liquid Fill */}
+                    <div
+                      className="h-full rounded-full transition-[width] duration-75 ease-out relative overflow-hidden"
+                      style={{
+                        width: `${sliderPct}%`,
+                        background:
+                          'linear-gradient(90deg, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.72) 0%, var(--accent) 100%)',
+                        boxShadow: '0 0 10px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.35)',
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 top-0 h-[45%] bg-white/35 rounded-full"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Sculpted Glossy White Crystal Pill Thumb */}
+                  <div
+                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 w-[24px] h-[16px] rounded-full transition-transform duration-150 ease-out"
+                    style={{
+                      left: `calc(${sliderPct}% - ${(sliderPct / 100) * 24}px)`,
+                      transform: sliderDragging ? 'scale(1.14)' : 'scale(1)',
+                      background: 'linear-gradient(180deg, #FFFFFF 0%, #F1F4FA 100%)',
+                      border: '1px solid rgba(17, 24, 48, 0.14)',
+                      boxShadow:
+                        '0 3px 10px -1px rgba(12, 16, 36, 0.28), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.98)',
+                    }}
+                  />
+
+                  {/* Transparent Accessible Native Range Input */}
+                  <input
+                    type="range"
+                    min={0}
+                    max={50}
+                    value={limitMb}
+                    aria-label={copy.speedLimit}
+                    onPointerDown={() => setSliderDragging(true)}
+                    onPointerUp={() => setSliderDragging(false)}
+                    onBlur={() => setSliderDragging(false)}
+                    onChange={(e) => onChangeSpeedLimit(Number(e.target.value) * 1024)}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
+                  />
+                </div>
               </div>
 
-              {/* Batch Controls */}
+              {/* Unified Liquid Glass Action Buttons */}
               {(activeCount > 0 || pausedCount > 0) && (
-                <div className="flex items-center gap-2 mt-3 pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                <div className="flex items-center gap-2 mt-3.5 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
                   {activeCount > 0 && (
                     <motion.button
                       type="button"
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={onPauseAll}
-                      className="flex-1 h-8 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap"
-                      style={{ background: 'rgba(255,255,255,0.11)', color: '#FFFFFF' }}
+                      className="flex-1 h-9 rounded-full flex items-center justify-center gap-1.5 text-[12.5px] font-semibold cursor-pointer whitespace-nowrap pill-glass-hover"
+                      style={{
+                        background: 'var(--surface)',
+                        color: 'var(--island-ink)',
+                        border: '1px solid var(--border)',
+                        boxShadow: 'var(--shadow-card)',
+                      }}
                     >
-                      <Pause size={12.5} />
+                      <Pause size={13} />
                       <span>{copy.pauseAll}</span>
                     </motion.button>
                   )}
@@ -258,19 +488,28 @@ export function DynamicIsland({
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={onResumeAll}
-                      className="flex-1 h-8 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-semibold cursor-pointer whitespace-nowrap"
-                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                      className="group/cta relative overflow-hidden flex-1 h-9 rounded-full flex items-center justify-center gap-1.5 text-[12.5px] font-semibold cursor-pointer whitespace-nowrap"
+                      style={{
+                        background: 'var(--accent)',
+                        color: 'var(--on-accent)',
+                        boxShadow: '0 6px 18px -4px var(--accent-ring), inset 0 1px 1px rgba(255,255,255,0.42)',
+                      }}
                     >
-                      <Play size={12.5} />
-                      <span>{copy.resumeAll}</span>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 -left-10 w-10 skew-x-[-20deg] bg-white/35 opacity-0 group-hover/cta:opacity-100 group-hover/cta:translate-x-[170px] transition-all duration-500 ease-out"
+                      />
+                      <Play size={13} className="relative z-10" />
+                      <span className="relative z-10">{copy.resumeAll}</span>
                     </motion.button>
                   )}
                 </div>
               )}
+            </div>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

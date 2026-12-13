@@ -272,7 +272,7 @@ export function FloatingDock({
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-        className="h-[52px] px-2.5 rounded-full liquid-glass glass-glint flex items-center gap-1 whitespace-nowrap"
+        className="h-[52px] px-2.5 rounded-full dock-glass glass-glint flex items-center gap-1 whitespace-nowrap"
       >
         {dockTabs.map((tab) => {
           const isCurrent = activeKey === tab.key;

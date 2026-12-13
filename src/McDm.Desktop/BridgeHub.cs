@@ -20,7 +20,7 @@ public sealed class BridgeHub : IDisposable
     };
 
     private readonly WebHostWindow _window;
-    private readonly WebView2 _webView;
+    private readonly IWebView2 _webView;
     private readonly DownloadManager _manager;
     private readonly DesktopSettings _settings;
     private readonly int _bridgePort;
@@ -34,7 +34,7 @@ public sealed class BridgeHub : IDisposable
 
     public BridgeHub(
         WebHostWindow window,
-        WebView2 webView,
+        IWebView2 webView,
         DownloadManager manager,
         DesktopSettings settings,
         int bridgePort)

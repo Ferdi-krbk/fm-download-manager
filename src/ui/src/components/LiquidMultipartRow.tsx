@@ -47,7 +47,7 @@ export const LiquidMultipartRow = memo(function LiquidMultipartRow({
           className="absolute inset-0 origin-left pointer-events-none"
           style={{
             transform: `scaleX(${ratio})`,
-            transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: 'transform 450ms linear',
             willChange: 'transform',
             background: 'linear-gradient(90deg, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.04) 0%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.14) 100%)',
           }}

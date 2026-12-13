@@ -184,7 +184,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion={animLevel === 'off' ? 'always' : 'user'}>
       <div
-        className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas"
+        className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas rounded-[28px]"
         style={{ color: 'var(--ink)' }}
         onDragEnter={(e) => {
           e.preventDefault();
@@ -236,9 +236,9 @@ export function App() {
           onClose={() => bridge.invoke('window:close')}
         />
 
-        {/* Spacious Centered Liquid Stream */}
+        {/* Spacious Centered Liquid Stream with Bottom Mask Fade */}
         <main
-          className="flex-1 overflow-y-auto px-6 pt-2 pb-28"
+          className="flex-1 overflow-y-auto px-6 pt-2 pb-32 stream-mask"
           onClick={(e) => {
             if (e.target === e.currentTarget) setExpandedId(null);
           }}

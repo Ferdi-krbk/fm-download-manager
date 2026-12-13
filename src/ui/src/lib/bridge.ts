@@ -126,7 +126,7 @@ class DesktopBridge {
         const jitter = 0.9 + Math.random() * 0.2;
         const speed = Math.min(cap, baseSpeed * jitter);
         item.speed = speed;
-        item.downloadedBytes = Math.min(item.totalBytes, item.downloadedBytes + Math.round(speed * 0.5));
+        item.downloadedBytes = Math.min(item.totalBytes, item.downloadedBytes + Math.round(speed * 0.25));
         item.progress = item.totalBytes > 0 ? item.downloadedBytes / item.totalBytes : 0;
         item.etaSeconds = speed > 0 ? (item.totalBytes - item.downloadedBytes) / speed : null;
         if (item.downloadedBytes >= item.totalBytes) {
@@ -147,7 +147,7 @@ class DesktopBridge {
           this.emitDemo();
         }
       }
-    }, 500);
+    }, 250);
   }
 
   private handleDemoCall(method: string, params: Record<string, unknown> = {}): unknown {

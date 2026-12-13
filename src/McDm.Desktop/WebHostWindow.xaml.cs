@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using McDm.Core;
 using Microsoft.Web.WebView2.Core;
 
@@ -11,25 +12,8 @@ namespace McDm.Desktop;
 
 public partial class WebHostWindow : Window
 {
-    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-    private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
-    private const int DWMWCP_ROUND = 2;
-    private const int DWMSBT_TRANSIENTWINDOW = 3; // Win11 Acrylic Liquid Glass
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
     private const int HTCAPTION = 2;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MARGINS
-    {
-        public int Left, Right, Top, Bottom;
-    }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS pMarInset);
 
     [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
@@ -51,24 +35,45 @@ public partial class WebHostWindow : Window
 
         InitializeComponent();
         ApplyWindowTheme(_settings.AppTheme == "dark");
+        StateChanged += (_, _) => UpdateWindowChromeGeometry();
 
-        SourceInitialized += (_, _) =>
+        Loaded += async (_, _) =>
         {
-            var hwnd = new WindowInteropHelper(this).Handle;
-            if (hwnd == IntPtr.Zero) return;
-            if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
-                target.BackgroundColor = Colors.Transparent;
-            var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-            DwmExtendFrameIntoClientArea(hwnd, ref margins);
-            int corner = DWMWCP_ROUND;
-            DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
-            int backdrop = DWMSBT_TRANSIENTWINDOW;
-            DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
-            ApplyWindowTheme(_settings.AppTheme == "dark");
+            UpdateWindowChromeGeometry();
+            await InitializeWebViewAsync();
+        };
+        Closed += (_, _) => _hub?.Dispose();
+    }
+
+    private void ClipHost_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateWindowChromeGeometry();
+
+    private void UpdateWindowChromeGeometry()
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            RootGrid.Margin = new Thickness(0);
+            ShellBorder.CornerRadius = new CornerRadius(0);
+            ShellBorder.BorderThickness = new Thickness(0);
+            ShellBorder.Effect = null;
+            ClipHost.Clip = null;
+            return;
+        }
+
+        RootGrid.Margin = new Thickness(12);
+        ShellBorder.CornerRadius = new CornerRadius(28);
+        ShellBorder.BorderThickness = new Thickness(1.2);
+        ShellBorder.Effect ??= new DropShadowEffect
+        {
+            BlurRadius = 22,
+            ShadowDepth = 6,
+            Opacity = 0.24,
+            Color = Color.FromRgb(0x0A, 0x0A, 0x14),
         };
 
-        Loaded += async (_, _) => await InitializeWebViewAsync();
-        Closed += (_, _) => _hub?.Dispose();
+        if (ClipHost.ActualWidth > 0 && ClipHost.ActualHeight > 0)
+        {
+            ClipHost.Clip = new RectangleGeometry(new Rect(0, 0, ClipHost.ActualWidth, ClipHost.ActualHeight), 28, 28);
+        }
     }
 
     public void ApplyWindowTheme(bool isDark)
@@ -76,14 +81,8 @@ public partial class WebHostWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             Background = Brushes.Transparent;
-            var hwnd = new WindowInteropHelper(this).Handle;
-            if (hwnd != IntPtr.Zero)
-            {
-                int dark = isDark ? 1 : 0;
-                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-                int backdrop = DWMSBT_TRANSIENTWINDOW;
-                DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
-            }
+            ShellBorder.BorderBrush = new SolidColorBrush(
+                isDark ? Color.FromArgb(0x42, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF));
         });
     }
 

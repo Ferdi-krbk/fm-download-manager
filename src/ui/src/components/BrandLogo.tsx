@@ -10,64 +10,72 @@ export function BrandLogo({ active = false, onClick }: Props) {
     <motion.button
       type="button"
       onClick={onClick}
-      whileHover={{ scale: 1.045, y: -1 }}
+      whileHover={{ scale: 1.045, y: -0.5 }}
       whileTap={{ scale: 0.95 }}
-      transition={{ type: 'spring', stiffness: 460, damping: 26 }}
-      className="group relative flex items-center gap-2 rounded-full pl-1.5 pr-3 py-1 cursor-pointer pill-glass-hover"
+      transition={{ type: 'spring', stiffness: 460, damping: 25 }}
+      className="group relative flex items-center gap-2.5 rounded-full pl-1 pr-3.5 py-1 cursor-pointer pill-glass-hover"
       title="FM Download Manager"
     >
-      {/* Oval Liquid Glass fm. lens */}
+      {/* Sculpted 3D Crystal Liquid Glass Orb */}
       <span
-        className="relative flex items-center justify-center h-7 px-3 rounded-full overflow-hidden"
+        className="relative w-8 h-8 rounded-full flex items-center justify-center overflow-hidden shrink-0"
         style={{
           background:
-            'linear-gradient(155deg, rgba(255,255,255,0.68) 0%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22) 55%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.42) 100%)',
-          border: '1px solid rgba(255,255,255,0.72)',
+            'radial-gradient(120% 120% at 30% 20%, rgba(255,255,255,0.88) 0%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.26) 52%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.72) 100%)',
+          border: '1px solid rgba(255,255,255,0.78)',
           boxShadow:
-            '0 6px 16px -4px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.42), inset 0 1.5px 2px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.24)',
+            '0 6px 16px -4px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45), inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -3px 6px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.35)',
         }}
       >
-        {/* Top curved glass specular highlight */}
-        <svg
-          viewBox="0 0 44 14"
-          className="pointer-events-none absolute top-0.5 inset-x-0.5 h-3 w-[calc(100%-4px)] opacity-90"
-          fill="none"
+        {/* Top curved glass lens reflection */}
+        <span
           aria-hidden="true"
+          className="pointer-events-none absolute top-[2px] inset-x-[4px] h-[44%] rounded-full"
+          style={{
+            background: 'linear-gradient(180deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.04) 100%)',
+          }}
+        />
+
+        {/* Inner refractive liquid drop / precision download chevron */}
+        <motion.svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          className="relative z-10 drop-shadow-sm"
+          animate={active ? { y: [0, 1.8, 0] } : { y: 0 }}
+          transition={active ? { repeat: Infinity, duration: 1.5, ease: 'easeInOut' } : { duration: 0.2 }}
         >
-          <path
-            d="M4 10 C11 2, 33 2, 40 10"
-            stroke="url(#fmGlassArc)"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
           <defs>
-            <linearGradient id="fmGlassArc" x1="0" y1="0" x2="44" y2="0" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.1)" />
-              <stop offset="50%" stopColor="rgba(255,255,255,0.95)" />
-              <stop offset="100%" stopColor="rgba(255,255,255,0.1)" />
+            <linearGradient id="fmCrystalGlyph" x1="12" y1="3" x2="12" y2="21" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0.82)" />
             </linearGradient>
           </defs>
-        </svg>
-
-        <span
-          className="relative z-10 flex items-baseline font-extrabold text-[13px] tracking-[-0.04em] leading-none"
-          style={{ color: 'var(--ink)' }}
-        >
-          fm
-          <motion.span
-            animate={active ? { scale: [1, 1.35, 1], opacity: [0.85, 1, 0.85] } : { scale: 1, opacity: 1 }}
-            transition={active ? { repeat: Infinity, duration: 1.4, ease: 'easeInOut' } : { duration: 0.2 }}
-            className="inline-block w-1.5 h-1.5 rounded-full ml-0.5 mb-[1px]"
-            style={{
-              background: 'var(--accent)',
-              boxShadow: '0 0 8px var(--accent)',
-            }}
+          <path
+            d="M12 4.2V14.6M12 14.6L7.6 10.2M12 14.6L16.4 10.2"
+            stroke="url(#fmCrystalGlyph)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
-        </span>
+          <path
+            d="M6.8 18.6H17.2"
+            stroke="url(#fmCrystalGlyph)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+        </motion.svg>
       </span>
 
-      <span className="text-[12.5px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--ink)' }}>
-        FM Manager
+      <span className="flex items-center gap-1 text-[13.5px] font-bold tracking-[-0.03em]" style={{ color: 'var(--ink)' }}>
+        FM
+        <span
+          className="text-[11px] font-semibold tracking-normal opacity-65"
+          style={{ color: 'var(--ink-2)' }}
+        >
+          Manager
+        </span>
       </span>
     </motion.button>
   );

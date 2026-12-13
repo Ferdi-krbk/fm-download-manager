@@ -3,17 +3,33 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="FM Download Manager"
-        Width="920" Height="600"
+        Width="940" Height="620"
         MinWidth="680" MinHeight="440"
         WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
         Background="Transparent"
+        ResizeMode="CanResize"
         AllowDrop="True"
         DragOver="Window_DragOver"
         Drop="Window_Drop">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="-1" UseAeroCaptionButtons="False" NonClientFrameEdges="None"/>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="8" CornerRadius="28" GlassFrameThickness="0" UseAeroCaptionButtons="False" NonClientFrameEdges="None"/>
     </WindowChrome.WindowChrome>
-    <Grid>
-        <wv2:WebView2 x:Name="WebView" DefaultBackgroundColor="Transparent"/>
+    <Grid x:Name="RootGrid" Margin="12">
+        <Border x:Name="ShellBorder"
+                CornerRadius="28"
+                Background="Transparent"
+                BorderThickness="1.2"
+                BorderBrush="#B8FFFFFF">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="22" ShadowDepth="6" Opacity="0.24" Color="#0A0A14"/>
+            </Border.Effect>
+            <Grid x:Name="ClipHost" Background="Transparent" SizeChanged="ClipHost_SizeChanged">
+                <wv2:WebView2CompositionControl x:Name="WebView"
+                                                DefaultBackgroundColor="Transparent"
+                                                UseLayoutRounding="False"/>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

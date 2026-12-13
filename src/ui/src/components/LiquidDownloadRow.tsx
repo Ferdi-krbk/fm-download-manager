@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -59,6 +59,66 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   const pct = Math.round(clamped * 100);
   const host = extractHost(item.url);
 
+  const washRef = useRef<HTMLDivElement>(null);
+  const meniscusRef = useRef<HTMLDivElement>(null);
+  const simRef = useRef({
+    display: clamped,
+    target: clamped,
+    lastTickAt: performance.now(),
+    velocity: 0,
+    active: isDownloading,
+  });
+
+  useEffect(() => {
+    const s = simRef.current;
+    s.target = clamped;
+    s.lastTickAt = performance.now();
+    s.active = isDownloading;
+    s.velocity = isDownloading && item.totalBytes > 0 && item.speed > 0 ? item.speed / item.totalBytes : 0;
+    if (clamped < s.display - 0.05) {
+      s.display = clamped;
+    }
+  }, [clamped, item.speed, item.totalBytes, isDownloading]);
+
+  const showWash = !isCompleted && clamped > 0;
+  useEffect(() => {
+    if (!showWash) return;
+    let rafId = 0;
+    let prev = performance.now();
+
+    const applyTransforms = (val: number) => {
+      if (washRef.current) {
+        washRef.current.style.transform = `scaleX(${val.toFixed(6)})`;
+      }
+      if (meniscusRef.current) {
+        meniscusRef.current.style.transform = `translate3d(${(val * 100).toFixed(4)}%, 0, 0)`;
+      }
+    };
+
+    applyTransforms(simRef.current.display);
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+      prev = now;
+      const s = simRef.current;
+      const elapsedSinceTick = Math.min(0.55, Math.max(0, (now - s.lastTickAt) / 1000));
+      const predicted = s.active ? Math.min(0.998, s.target + s.velocity * elapsedSinceTick) : s.target;
+      const alpha = 1 - Math.exp(-dt * 8.5);
+      s.display += (predicted - s.display) * alpha;
+      applyTransforms(s.display);
+
+      if (!s.active && Math.abs(predicted - s.display) < 0.0002) {
+        s.display = predicted;
+        applyTransforms(predicted);
+        return;
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [showWash, isDownloading, clamped]);
+
   const liquidBackground = isFailed
     ? 'linear-gradient(90deg, rgba(239,68,68,0.06) 0%, rgba(239,68,68,0.18) 100%)'
     : isPaused
@@ -96,34 +156,28 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
         delay: Math.min(index * 0.03, 0.18),
       }}
       className="group glass-row relative overflow-hidden"
-      style={{
-        background: isCompleted && !expanded ? 'transparent' : 'var(--surface)',
-        boxShadow: expanded
-          ? 'var(--shadow-card), 0 0 0 1.5px var(--accent-ring)'
-          : isCompleted
-            ? 'none'
-            : undefined,
-        borderColor: isCompleted && !expanded ? 'transparent' : undefined,
-      }}
+      style={
+        expanded
+          ? { boxShadow: 'var(--shadow-card), 0 0 0 1.5px var(--accent-ring)' }
+          : undefined
+      }
     >
-      {/* 100% GPU Composite Silky Liquid Progress Wash */}
-      {!isCompleted && clamped > 0 && (
+      {/* 100% GPU 60-120fps Continuous Liquid Progress Wash */}
+      {showWash && (
         <>
           <div
+            ref={washRef}
             className={`absolute inset-0 origin-left pointer-events-none overflow-hidden ${isDownloading ? 'liquid-shimmer' : ''}`}
             style={{
               background: liquidBackground,
-              transform: `scaleX(${clamped})`,
-              transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
               willChange: 'transform',
             }}
           />
           {pct < 100 && (
             <div
+              ref={meniscusRef}
               className="absolute inset-0 pointer-events-none"
               style={{
-                transform: `translate3d(${(clamped * 100).toFixed(2)}%, 0, 0)`,
-                transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                 willChange: 'transform',
               }}
             >

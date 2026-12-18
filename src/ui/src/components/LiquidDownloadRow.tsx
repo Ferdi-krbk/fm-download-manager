@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   AlertCircle,
   Check,
@@ -14,14 +15,18 @@ import type { CopyDict } from '../lib/i18n';
 import type { DownloadItemDto } from '../lib/types';
 import { extractHost, formatBytes, formatEta, formatSpeed } from '../lib/format';
 import { FileGlyph } from './FileGlyph';
+import { NumberOdometer } from './NumberOdometer';
 
 interface Props {
   item: DownloadItemDto;
   index?: number;
   expanded: boolean;
+  selected?: boolean;
+  selectionMode?: boolean;
   isTr: boolean;
   copy: CopyDict;
   onToggleExpand: (id: string) => void;
+  onToggleSelect?: (id: string, shiftKey: boolean) => void;
   onPause: (id: string) => void;
   onResume: (id: string) => void;
   onOpenFile: (id: string) => void;
@@ -33,9 +38,12 @@ interface Props {
 export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   item,
   expanded,
+  selected = false,
+  selectionMode = false,
   isTr,
   copy,
   onToggleExpand,
+  onToggleSelect,
   onPause,
   onResume,
   onOpenFile,
@@ -48,6 +56,13 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   const [openVisual, setOpenVisual] = useState(expanded);
   const prevStatusRef = useRef(item.status);
   const [justCompleted, setJustCompleted] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const triggerRemove = (deleteFile: boolean) => {
+    if (deleting) return;
+    setDeleting(true);
+    setTimeout(() => onRemove(item.id, deleteFile), 210);
+  };
 
   const isDownloading = item.status === 'Downloading';
   const isCompleted = item.status === 'Completed';
@@ -177,11 +192,26 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
   return (
     <div
       className="group glass-row relative overflow-hidden"
-      style={
-        expanded
-          ? { boxShadow: 'var(--shadow-card), 0 0 0 1.5px var(--accent-ring)' }
-          : undefined
-      }
+      style={{
+        ...(expanded || selected
+          ? {
+              boxShadow: 'var(--shadow-card), 0 0 0 1.5px var(--accent-ring)',
+              ...(selected ? { background: 'var(--surface-hover)' } : {}),
+            }
+          : {}),
+        ...(deleting
+          ? {
+              opacity: 0,
+              transform: 'scale(0.95) translate3d(0, -6px, 0)',
+              maxHeight: 0,
+              marginTop: -6,
+              marginBottom: -6,
+              borderColor: 'transparent',
+              pointerEvents: 'none',
+              transition: 'opacity 170ms ease, transform 200ms cubic-bezier(0.32, 0, 0.2, 1), max-height 210ms cubic-bezier(0.32, 0, 0.2, 1), margin 210ms ease',
+            }
+          : { maxHeight: 420 }),
+      }}
     >
       {/* 100% GPU 60-120fps Continuous Liquid Progress Wash */}
       {showWash && (
@@ -218,14 +248,49 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
 
       {/* Main Row */}
       <div
-        onClick={() => onToggleExpand(item.id)}
+        onClick={(e) => {
+          if (selectionMode && onToggleSelect) {
+            onToggleSelect(item.id, e.shiftKey);
+            return;
+          }
+          if ((e.ctrlKey || e.metaKey || e.shiftKey) && onToggleSelect) {
+            onToggleSelect(item.id, e.shiftKey);
+            return;
+          }
+          onToggleExpand(item.id);
+        }}
         onDoubleClick={() => {
-          if (isCompleted) onOpenFile(item.id);
+          if (!selectionMode && isCompleted) onOpenFile(item.id);
         }}
         className={`relative z-10 px-4 py-3 flex items-center gap-3.5 cursor-pointer rounded-[26px] transition-colors ${
-          isCompleted ? 'hover:bg-[var(--surface-hover)]' : ''
+          isCompleted && !selected ? 'hover:bg-[var(--surface-hover)]' : ''
         }`}
       >
+        {onToggleSelect && (
+          <button
+            type="button"
+            aria-label={isTr ? 'Seç' : 'Select'}
+            aria-pressed={selected}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleSelect(item.id, e.shiftKey);
+            }}
+            className={`shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-[width,margin,opacity,transform,background-color] duration-200 ease-out ${
+              selected || selectionMode
+                ? 'w-5 h-5 mr-0 opacity-100 scale-100'
+                : 'w-0 -mr-3.5 opacity-0 scale-75 group-hover:w-5 group-hover:h-5 group-hover:mr-0 group-hover:opacity-100 group-hover:scale-100'
+            }`}
+            style={{
+              background: selected ? 'var(--accent)' : 'var(--surface-tint)',
+              border: selected ? '1px solid transparent' : '1.5px solid var(--border-strong)',
+              color: 'var(--on-accent)',
+              boxShadow: selected ? '0 2px 8px -2px var(--accent-ring)' : 'none',
+            }}
+          >
+            {selected && <Check size={11.5} strokeWidth={3} />}
+          </button>
+        )}
+
         <FileGlyph item={item} />
 
         <div className="flex-1 min-w-0">
@@ -288,6 +353,15 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
           >
             <FolderOpen size={13.5} />
           </button>
+          <button
+            type="button"
+            onClick={(e) => triggerRemove(e.shiftKey)}
+            title={isTr ? 'Sil (Shift+Tık: dosyayla sil)' : 'Remove (Shift+Click: delete file)'}
+            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover transition-colors duration-150 delay-[80ms] hover:text-[var(--danger)]"
+            style={{ color: 'var(--ink-2)' }}
+          >
+            <Trash2 size={13.5} />
+          </button>
         </div>
 
         {/* Right Telemetry / Status Badge */}
@@ -295,7 +369,7 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
           {isDownloading ? (
             <div>
               <div className="tabular-nums text-[13.5px] font-semibold" style={{ color: 'var(--ink)' }}>
-                {formatSpeed(item.speed)}
+                <NumberOdometer value={formatSpeed(item.speed)} />
               </div>
               <div className="tabular-nums text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
                 {formatEta(item.etaSeconds, isTr, item.isTotalEstimated)} {copy.left}
@@ -311,7 +385,22 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
                   className="relative w-6 h-6 rounded-full inline-flex items-center justify-center text-white shadow-sm"
                   style={{ background: '#22C55E' }}
                 >
-                  <Check size={13.5} strokeWidth={2.7} />
+                  {justCompleted ? (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                      <motion.path
+                        d="M5 13l4 4L19 7"
+                        stroke="#FFFFFF"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        initial={{ pathLength: 0, opacity: 0 }}
+                        animate={{ pathLength: 1, opacity: 1 }}
+                        transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                      />
+                    </svg>
+                  ) : (
+                    <Check size={13.5} strokeWidth={2.7} />
+                  )}
                 </span>
               </span>
             </div>
@@ -405,8 +494,8 @@ export const LiquidDownloadRow = memo(function LiquidDownloadRow({
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <OvalBtn icon={Trash2} label={copy.delete} onClick={() => onRemove(item.id, false)} />
-                  <OvalBtn icon={Trash2} label={copy.deleteWithFile} onClick={() => onRemove(item.id, true)} danger />
+                  <OvalBtn icon={Trash2} label={copy.delete} onClick={() => triggerRemove(false)} />
+                  <OvalBtn icon={Trash2} label={copy.deleteWithFile} onClick={() => triggerRemove(true)} danger />
                 </div>
               </div>
             </div>

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig, motion } from 'framer-motion';
-import { Download, SearchX } from 'lucide-react';
-import { bridge, isWebViewHost, type WindowTransitionPhase } from './lib/bridge';
+import { flushSync } from 'react-dom';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { CheckCheck, Download, SearchX, Trash2, X } from 'lucide-react';
+import { bridge, isWebViewHost } from './lib/bridge';
 import { groupDownloads } from './lib/format';
 import { getCopy, resolveLang } from './lib/i18n';
 import type {
   AppStateDto,
   CategoryFilter,
+  ConfirmDownloadRequestDto,
   FilterView,
   SettingsDto,
   ToastMessage,
@@ -16,33 +18,48 @@ import { LiquidDownloadRow } from './components/LiquidDownloadRow';
 import { LiquidMultipartRow } from './components/LiquidMultipartRow';
 import { FloatingDock } from './components/FloatingDock';
 import { AddDownloadModal } from './components/AddDownloadModal';
+import { ConfirmDownloadModal } from './components/ConfirmDownloadModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ToastHost } from './components/ToastHost';
 import { DragDropOverlay } from './components/DragDropOverlay';
+import { TextDecode } from './components/TextDecode';
 
-function applyAccentCssVars(hex: string, isDark: boolean) {
+function resolveEffectiveAccent(hex: string, isDark: boolean): string {
   const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#FF2E93';
   const r = parseInt(clean.slice(1, 3), 16);
   const g = parseInt(clean.slice(3, 5), 16);
   const b = parseInt(clean.slice(5, 7), 16);
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return isDark && lum < 0.06 ? '#F2F4FA' : clean;
+}
 
-  const root = document.documentElement;
-  root.style.setProperty('--accent', clean);
-  root.style.setProperty('--accent-r', String(r));
-  root.style.setProperty('--accent-g', String(g));
-  root.style.setProperty('--accent-b', String(b));
-  root.style.setProperty(
-    '--accent-hover',
-    `rgb(${Math.max(0, Math.round(r * 0.9))}, ${Math.max(0, Math.round(g * 0.85))}, ${Math.max(0, Math.round(b * 0.92))})`
-  );
-  root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${isDark ? 0.18 : 0.12})`);
-  root.style.setProperty('--accent-ring', `rgba(${r}, ${g}, ${b}, ${isDark ? 0.36 : 0.28})`);
+function applyAccentCssVars(hex: string, isDark: boolean) {
+  const effectiveHex = resolveEffectiveAccent(hex, isDark);
+  const r = parseInt(effectiveHex.slice(1, 3), 16);
+  const g = parseInt(effectiveHex.slice(3, 5), 16);
+  const b = parseInt(effectiveHex.slice(5, 7), 16);
 
   const lin = (c: number) => {
     const v = c / 255;
     return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   };
   const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+
+  const root = document.documentElement;
+  root.style.setProperty('--accent', effectiveHex);
+  root.style.setProperty('--accent-r', String(r));
+  root.style.setProperty('--accent-g', String(g));
+  root.style.setProperty('--accent-b', String(b));
+  root.style.setProperty(
+    '--accent-hover',
+    `rgb(${Math.max(0, Math.round(r * 0.9))}, ${Math.max(0, Math.round(g * 0.88))}, ${Math.max(0, Math.round(b * 0.92))})`
+  );
+  root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${isDark ? 0.16 : 0.12})`);
+  root.style.setProperty('--accent-ring', `rgba(${r}, ${g}, ${b}, ${isDark ? 0.34 : 0.28})`);
   root.style.setProperty('--on-accent', lum > 0.44 ? '#111116' : '#FFFFFF');
 }
 
@@ -53,12 +70,14 @@ export function App() {
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const lastSelectedIdRef = useRef<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [confirmReq, setConfirmReq] = useState<ConfirmDownloadRequestDto | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [previewPatch, setPreviewPatch] = useState<Partial<SettingsDto> | null>(null);
   const [dragging, setDragging] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [windowPhase, setWindowPhase] = useState<WindowTransitionPhase>('enter');
 
   const searchRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
@@ -129,13 +148,13 @@ export function App() {
         setToasts((prev) => prev.filter((x) => x.id !== toast.id));
       }, 3200);
     });
-    const unsubTransition = bridge.onWindowTransition((phase) => {
-      setWindowPhase(phase);
+    const unsubConfirm = bridge.onConfirmDownload((req) => {
+      setConfirmReq(req);
     });
     return () => {
       unsubState();
       unsubToast();
-      unsubTransition();
+      unsubConfirm();
     };
   }, []);
 
@@ -159,6 +178,41 @@ export function App() {
     applyAccentCssVars(accent, isDark);
   }, [theme, accent, animLevel, isDark]);
 
+  const handleToggleSelect = useCallback((id: string, shiftKey: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (shiftKey && lastSelectedIdRef.current && state) {
+        const ids = state.items.map((x) => x.id);
+        const a = ids.indexOf(lastSelectedIdRef.current);
+        const b = ids.indexOf(id);
+        if (a !== -1 && b !== -1) {
+          const [start, end] = a < b ? [a, b] : [b, a];
+          for (let i = start; i <= end; i++) next.add(ids[i]);
+          return next;
+        }
+      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      lastSelectedIdRef.current = id;
+      return next;
+    });
+  }, [state]);
+
+  const handleBatchRemove = useCallback((deleteFile: boolean) => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    bridge.invoke('download:remove', { ids, deleteFile });
+    setSelectedIds(new Set());
+    lastSelectedIdRef.current = null;
+    if (expandedId && ids.includes(expandedId)) setExpandedId(null);
+    const msg = deleteFile
+      ? (isTr ? `${ids.length} öğe dosyayla silindi` : `Deleted ${ids.length} item(s) with files`)
+      : (isTr ? `${ids.length} öğe listeden kaldırıldı` : `Removed ${ids.length} item(s)`);
+    const toastId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id: toastId, kind: 'info', text: msg }]);
+    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== toastId)), 2800);
+  }, [selectedIds, expandedId, isTr]);
+
   const handleToggleExpand = useCallback((id: string) => {
     setExpandedId((cur) => (cur === id ? null : id));
   }, []);
@@ -170,7 +224,13 @@ export function App() {
   const handleRemove = useCallback((id: string, deleteFile: boolean) => {
     bridge.invoke('download:remove', { ids: [id], deleteFile });
     setExpandedId((cur) => (cur === id ? null : cur));
-  }, []);
+    const msg = deleteFile
+      ? (isTr ? 'Dosyayla birlikte silindi' : 'Deleted with file')
+      : (isTr ? 'Listeden kaldırıldı' : 'Removed from list');
+    const toastId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id: toastId, kind: 'info', text: msg }]);
+    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== toastId)), 2800);
+  }, [isTr]);
 
   useEffect(() => {
     if (!state || !expandedId) return;
@@ -252,7 +312,10 @@ export function App() {
         e.preventDefault();
         bridge.invoke('download:paste');
       } else if (e.key === 'Escape') {
-        if (settingsOpen) {
+        if (selectedIds.size > 0) {
+          setSelectedIds(new Set());
+          lastSelectedIdRef.current = null;
+        } else if (settingsOpen) {
           setPreviewPatch(null);
           setSettingsOpen(false);
         } else if (addOpen) {
@@ -267,30 +330,18 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addOpen, settingsOpen, expandedId, searchOpen, search]);
+  }, [addOpen, settingsOpen, expandedId, searchOpen, search, selectedIds]);
 
   if (!state || !effectiveSettings) return null;
-
-  const shellAnimate =
-    windowPhase === 'exit-tray'
-      ? { opacity: 0, scale: 0.88, y: 40 }
-      : windowPhase === 'exit-min'
-        ? { opacity: 0, scale: 0.90, y: 32 }
-        : { opacity: 1, scale: 1, y: 0 };
-
-  const shellTransition =
-    windowPhase === 'enter'
-      ? { type: 'spring' as const, stiffness: 420, damping: 28 }
-      : { duration: windowPhase === 'exit-tray' ? 0.17 : 0.15, ease: [0.32, 0, 0.67, 0] as const };
 
   return (
     <MotionConfig reducedMotion={animLevel === 'off' ? 'always' : 'user'}>
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 18 }}
-        animate={shellAnimate}
-        transition={shellTransition}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
         className="w-screen h-screen flex flex-col overflow-hidden relative app-canvas"
-        style={{ color: 'var(--ink)', transformOrigin: 'center bottom' }}
+        style={{ color: 'var(--ink)' }}
         onDragEnter={(e) => {
           e.preventDefault();
           dragDepthRef.current++;
@@ -322,7 +373,7 @@ export function App() {
           copy={copy}
           isTr={isTr}
           isWebView={isWebViewHost()}
-          accentColor={accent}
+          accentColor={resolveEffectiveAccent(accent, isDark)}
           search={search}
           searchOpen={searchOpen}
           searchRef={searchRef}
@@ -370,7 +421,7 @@ export function App() {
                   {state.items.length === 0 ? <Download size={26} /> : <SearchX size={26} />}
                 </div>
                 <div className="text-[17px] font-semibold" style={{ color: 'var(--ink)' }}>
-                  {state.items.length === 0 ? copy.emptyTitle : copy.noMatchesTitle}
+                  <TextDecode text={state.items.length === 0 ? copy.emptyTitle : copy.noMatchesTitle} durationMs={320} />
                 </div>
                 <p className="text-[13px] mt-1.5 max-w-[340px]" style={{ color: 'var(--ink-2)' }}>
                   {state.items.length === 0 ? copy.emptySubtitle : copy.noMatchesSubtitle}
@@ -405,9 +456,12 @@ export function App() {
                         item={entry.item}
                         index={clampedStart + idx}
                         expanded={expandedId === entry.item.id}
+                        selected={selectedIds.has(entry.item.id)}
+                        selectionMode={selectedIds.size > 0}
                         isTr={isTr}
                         copy={copy}
                         onToggleExpand={handleToggleExpand}
+                        onToggleSelect={handleToggleSelect}
                         onPause={handlePause}
                         onResume={handleResume}
                         onOpenFile={handleOpenFile}
@@ -440,6 +494,78 @@ export function App() {
         </main>
 
         <div aria-hidden="true" className="dock-fade-scrim" />
+
+        {/* Floating Multi-Select Batch Action Pill */}
+        <AnimatePresence>
+          {selectedIds.size > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 14, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 460, damping: 30, mass: 0.76 }}
+              className="fixed bottom-[82px] left-1/2 -translate-x-1/2 z-40 h-10 px-2 rounded-full liquid-glass flex items-center gap-1 whitespace-nowrap"
+              style={{ background: 'var(--bg-elevated)' }}
+            >
+              <span
+                className="relative z-10 px-2.5 text-[12px] font-semibold tabular-nums"
+                style={{ color: 'var(--ink)' }}
+              >
+                {selectedIds.size} {isTr ? 'seçildi' : 'selected'}
+              </span>
+              <div className="w-px h-4 mx-0.5" style={{ background: 'var(--border)' }} />
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedIds.size === filteredItems.length) {
+                    setSelectedIds(new Set());
+                  } else {
+                    setSelectedIds(new Set(filteredItems.map((x) => x.id)));
+                  }
+                }}
+                className="relative z-10 h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer pill-glass-hover"
+                style={{ color: 'var(--ink-2)' }}
+              >
+                <CheckCheck size={13} />
+                <span>
+                  {selectedIds.size === filteredItems.length
+                    ? (isTr ? 'Hiçbiri' : 'None')
+                    : (isTr ? 'Tümü' : 'All')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBatchRemove(false)}
+                className="relative z-10 h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer pill-glass-hover"
+                style={{ color: 'var(--ink)' }}
+              >
+                <Trash2 size={12.5} />
+                <span>{isTr ? 'Kaldır' : 'Remove'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBatchRemove(true)}
+                className="relative z-10 h-7 px-3 rounded-full flex items-center gap-1.5 text-[11.5px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
+                style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
+              >
+                <Trash2 size={12.5} />
+                <span>{isTr ? 'Dosyayla sil' : 'Delete files'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIds(new Set());
+                  lastSelectedIdRef.current = null;
+                }}
+                title={isTr ? 'Seçimi temizle (Esc)' : 'Clear selection (Esc)'}
+                className="relative z-10 w-7 h-7 rounded-full flex items-center justify-center cursor-pointer pill-glass-hover ml-0.5"
+                style={{ color: 'var(--ink-3)' }}
+              >
+                <X size={13.5} />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <FloatingDock
           copy={copy}
           isTr={isTr}
@@ -447,7 +573,7 @@ export function App() {
           category={category}
           activeCount={state.activeCount + state.queuedCount}
           theme={theme}
-          accentColor={accent}
+          accentColor={resolveEffectiveAccent(accent, isDark)}
           onSelectFilter={(f) => {
             setFilter(f);
             setExpandedId(null);
@@ -456,11 +582,50 @@ export function App() {
             setCategory(c);
             setExpandedId(null);
           }}
-          onToggleTheme={() => {
+          onToggleTheme={(origin) => {
             const nextTheme = isDark ? 'light' : 'dark';
-            setState((prev) =>
-              prev ? { ...prev, settings: { ...prev.settings, appTheme: nextTheme } } : prev
-            );
+            const applyTheme = () => {
+              flushSync(() => {
+                setState((prev) =>
+                  prev ? { ...prev, settings: { ...prev.settings, appTheme: nextTheme } } : prev
+                );
+              });
+              document.documentElement.dataset.theme = nextTheme;
+              applyAccentCssVars(accent, nextTheme === 'dark');
+            };
+
+            const doc = document as Document & {
+              startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+            };
+            if (animLevel !== 'off' && typeof doc.startViewTransition === 'function') {
+              const x = origin?.x ?? window.innerWidth / 2;
+              const y = origin?.y ?? window.innerHeight - 40;
+              const maxR = Math.hypot(
+                Math.max(x, window.innerWidth - x),
+                Math.max(y, window.innerHeight - y)
+              );
+              const vt = doc.startViewTransition(applyTheme);
+              vt.ready
+                .then(() => {
+                  document.documentElement.animate(
+                    {
+                      clipPath: [
+                        `circle(0px at ${x}px ${y}px)`,
+                        `circle(${maxR}px at ${x}px ${y}px)`,
+                      ],
+                    },
+                    {
+                      duration: 460,
+                      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                      pseudoElement: '::view-transition-new(root)',
+                    }
+                  );
+                })
+                .catch(() => {});
+            } else {
+              applyTheme();
+            }
+
             bridge.invoke('settings:update', {
               settings: { appTheme: nextTheme },
             });
@@ -485,6 +650,27 @@ export function App() {
           onBrowseFolder={() => bridge.invoke<string | null>('dialog:browseFolder', { initial: state.defaultDirectory })}
           onClose={() => setAddOpen(false)}
           onSubmit={(urls, directory) => bridge.invoke('download:addBatch', { urls, directory })}
+        />
+
+        <ConfirmDownloadModal
+          request={confirmReq}
+          copy={copy}
+          isTr={isTr}
+          onBrowseFolder={(initial) =>
+            bridge.invoke<string | null>('dialog:browseFolder', {
+              initial: initial || state.defaultDirectory,
+            })
+          }
+          onRespond={(res) => {
+            const id = confirmReq?.requestId;
+            setConfirmReq(null);
+            if (id) {
+              bridge.invoke('download:confirmResponse', {
+                requestId: id,
+                ...res,
+              });
+            }
+          }}
         />
 
         <SettingsModal

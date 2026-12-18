@@ -416,15 +416,27 @@ async function interceptDownload(item) {
   const result = await sendToApp({ url, filename, referer: item.referrer, kind: 'file' });
 
   if (result.ok) {
-    // App accepted and started download: safely cancel and erase browser's copy
-    try { await api.downloads.cancel(item.id); } catch {}
-    if (IS_FIREFOX) {
+    // App accepted and started download: cancel & erase browser's copy reliably
+    // (retry once after 150ms in case Chrome was still unwinding onDeterminingFilename)
+    const safeDownloads = (fn, arg) => new Promise((resolve) => {
+      try {
+        fn(arg, () => { void api.runtime?.lastError; resolve(); });
+      } catch { resolve(); }
+    });
+    const killBrowserCopy = async () => {
       try {
         const [d] = await api.downloads.search({ id: item.id });
-        if (d && d.state === 'complete' && d.exists !== false) await api.downloads.removeFile(item.id);
+        if (!d) return;
+        if (d.state === 'in_progress') {
+          await safeDownloads(api.downloads.cancel.bind(api.downloads), item.id);
+        } else if (d.state === 'complete' && d.exists !== false) {
+          await safeDownloads(api.downloads.removeFile.bind(api.downloads), item.id);
+        }
+        await safeDownloads(api.downloads.erase.bind(api.downloads), { id: item.id });
       } catch {}
-    }
-    try { await api.downloads.erase({ id: item.id }); } catch {}
+    };
+    await killBrowserCopy();
+    setTimeout(() => { killBrowserCopy().catch(() => {}); }, 180);
     return true;
   }
 
@@ -439,8 +451,10 @@ async function interceptDownload(item) {
   try {
     const [d] = await api.downloads.search({ id: item.id });
     if (d && (d.state === 'interrupted' || d.paused)) {
-      if (d.paused) {
-        await api.downloads.resume(item.id);
+      if (d.paused && d.state === 'in_progress') {
+        await new Promise((resolve) => {
+          try { api.downloads.resume(item.id, () => { void api.runtime?.lastError; resolve(); }); } catch { resolve(); }
+        });
       } else {
         fallbackUrls.add(url);
         await api.downloads.download({

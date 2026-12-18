@@ -52,7 +52,7 @@ export function AddDownloadModal({
           transition={{ duration: 0.16 }}
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(10, 10, 16, 0.42)' }}
+          style={{ background: 'rgba(10, 10, 16, 0.44)', backdropFilter: 'blur(8px)' }}
         >
           <motion.form
             role="dialog"
@@ -63,7 +63,7 @@ export function AddDownloadModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 8 }}
             transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-            className="w-full max-w-[480px] rounded-[28px] overflow-hidden liquid-glass"
+            className="w-full max-w-[480px] rounded-[32px] overflow-hidden liquid-glass"
           >
             <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: '1px solid var(--border)' }}>
               <div className="flex items-center gap-2.5">

@@ -30,6 +30,7 @@ public partial class App : System.Windows.Application
     private DispatcherTimer? _schedulerTimer;
     private bool _schedulerWasInWindow;
     private bool _quitting;
+    private readonly SemaphoreSlim _confirmGate = new(1, 1);
 
     [System.Runtime.InteropServices.DllImport("shell32.dll", SetLastError = true)]
     private static extern int SetCurrentProcessExplicitAppUserModelID([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPWStr)] string AppID);
@@ -129,6 +130,27 @@ public partial class App : System.Windows.Application
             AccentColor = () => _settings.AccentColor,
             Language = () => _settings.Language,
             ThemeMode = () => _settings.AppTheme,
+            ConfirmDownloadAsync = async (req) =>
+            {
+                if (req.SubtitlesOnly) return true;
+                if (!await _confirmGate.WaitAsync(TimeSpan.FromSeconds(20)))
+                    return false;
+                try
+                {
+                    Task<bool> confirmTask = Task.FromResult(true);
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        EnsureWindowAndShow();
+                        if (_window != null)
+                            confirmTask = _window.RequestConfirmDownloadAsync(req);
+                    });
+                    return await confirmTask;
+                }
+                finally
+                {
+                    _confirmGate.Release();
+                }
+            },
         };
 
         _bridge = new BridgeServer(_manager, tokenStore, hooks);
@@ -255,8 +277,8 @@ public partial class App : System.Windows.Application
 
     private void UnloadWindowToTray()
     {
-        _window = null;
-        GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+        // Window stays warm (hidden) for instant <40ms popup; only hint GC lightly without destroying WebView2.
+        GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
     }
 
     private async void Quit()

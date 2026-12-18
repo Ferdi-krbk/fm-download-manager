@@ -1,6 +1,7 @@
 import type {
   AntivirusStatusDto,
   AppStateDto,
+  ConfirmDownloadRequestDto,
   DownloadItemDto,
   SettingsDto,
   ToastMessage,
@@ -29,6 +30,7 @@ export type WindowTransitionPhase = 'enter' | 'exit-tray' | 'exit-min';
 type StateListener = (state: AppStateDto) => void;
 type ToastListener = (toast: ToastMessage) => void;
 type TransitionListener = (phase: WindowTransitionPhase) => void;
+type ConfirmListener = (req: ConfirmDownloadRequestDto) => void;
 
 export const isWebViewHost = (): boolean =>
   typeof window !== 'undefined' && Boolean(window.chrome?.webview);
@@ -39,6 +41,7 @@ class DesktopBridge {
   private stateListeners = new Set<StateListener>();
   private toastListeners = new Set<ToastListener>();
   private transitionListeners = new Set<TransitionListener>();
+  private confirmListeners = new Set<ConfirmListener>();
   private initialized = false;
 
   // Demo state for browser preview / standalone mode
@@ -67,6 +70,8 @@ class DesktopBridge {
           for (const cb of this.toastListeners) cb(msg.payload as ToastMessage);
         } else if (msg.event === 'window:transition' && msg.payload?.phase) {
           for (const cb of this.transitionListeners) cb(msg.payload.phase as WindowTransitionPhase);
+        } else if (msg.event === 'download:confirm' && msg.payload) {
+          for (const cb of this.confirmListeners) cb(msg.payload as ConfirmDownloadRequestDto);
         }
       });
     } else {
@@ -96,6 +101,14 @@ class DesktopBridge {
     this.transitionListeners.add(cb);
     return () => {
       this.transitionListeners.delete(cb);
+    };
+  }
+
+  onConfirmDownload(cb: ConfirmListener): () => void {
+    this.init();
+    this.confirmListeners.add(cb);
+    return () => {
+      this.confirmListeners.delete(cb);
     };
   }
 

@@ -107,6 +107,9 @@ public sealed class SegmentedDownloader
         var probe = forceSingleStream
             ? new Probe(new Uri(item.Request.Url), -1, false, null, item.FileName)
             : await RetryAsync(() => ProbeAsync(item, ct), ct);
+        HttpResponseMessage? initialResponse = probe.InitialResponse;
+        try
+        {
         item.SupportsRanges = probe.Ranges;
         item.TotalBytes = probe.Total;
 
@@ -156,7 +159,9 @@ public sealed class SegmentedDownloader
         {
             Item = item, Url = probe.Url, UseRange = probe.Ranges, Total = probe.Total,
             Validator = probe.Validator, Chunks = chunks, Handle = handle,
+            InitialResponse = initialResponse,
         };
+        initialResponse = null; // ownership transferred to ctx
         using var stop = new CancellationTokenSource();
         Task? progress = null;
         try
@@ -197,6 +202,7 @@ public sealed class SegmentedDownloader
         }
         finally
         {
+            ctx.TakeInitialResponse()?.Dispose();
             stop.Cancel();
             if (progress != null) { try { await progress; } catch { } }
             UpdateProgress(ctx, 0);
@@ -215,6 +221,11 @@ public sealed class SegmentedDownloader
         DownloadOrigin.MarkFile(item.SavePath);
         TryDelete(StatePath(item.SavePath));
         TryDelete(StatePath(Path.ChangeExtension(part, null) ?? ""));
+        }
+        finally
+        {
+            initialResponse?.Dispose();
+        }
     }
 
     private static async Task MoveFileWithRetryAsync(string sourcePart, DownloadItem item)
@@ -247,12 +258,13 @@ public sealed class SegmentedDownloader
 
     // ───────────────────────── probing ─────────────────────────
 
-    private sealed record Probe(Uri Url, long Total, bool Ranges, string? Validator, string FileName);
+    private sealed record Probe(Uri Url, long Total, bool Ranges, string? Validator, string FileName, HttpResponseMessage? InitialResponse = null);
 
     private async Task<Probe> ProbeAsync(DownloadItem item, CancellationToken ct)
     {
         var (resp, url) = await SendAsync(item, new Uri(item.Request.Url), 0, 0, ct);
-        using (resp)
+        bool keepResponse = false;
+        try
         {
             long total;
             bool ranges;
@@ -263,15 +275,28 @@ public sealed class SegmentedDownloader
                     ranges = len.HasValue;
                     total = len ?? -1;
                     break;
-                case HttpStatusCode.RequestedRangeNotSatisfiable: // empty file
-                    if (resp.Content.Headers.ContentRange?.Length != 0)
-                        throw new FatalDownloadException("Server rejected the initial byte range");
-                    ranges = false;
-                    total = resp.Content.Headers.ContentRange?.Length ?? 0;
-                    break;
+                case HttpStatusCode.RequestedRangeNotSatisfiable:
+                    if (resp.Content.Headers.ContentRange?.Length == 0)
+                    {
+                        ranges = false;
+                        total = 0;
+                        break;
+                    }
+                    // Some servers reject Range: bytes=0-0 with 416 even for valid files; retry as plain GET.
+                    resp.Dispose();
+                    return await ProbeWithoutRangeAsync(item, ct);
+                case HttpStatusCode.BadRequest:
+                case HttpStatusCode.Forbidden:
+                case HttpStatusCode.MethodNotAllowed:
+                case HttpStatusCode.NotImplemented:
+                    // Some fast-download CDNs and dynamic endpoints reject Range: bytes=0-0; retry as plain GET.
+                    resp.Dispose();
+                    return await ProbeWithoutRangeAsync(item, ct);
                 case HttpStatusCode.OK:
                     ranges = false;
                     total = resp.Content.Headers.ContentLength ?? -1;
+                    // Reuse this already-open 200 OK stream so one-time-use / single-connection fast links aren't burned twice.
+                    keepResponse = true;
                     break;
                 default:
                     ThrowForStatus(resp);
@@ -285,7 +310,39 @@ public sealed class SegmentedDownloader
                 try { name = Uri.UnescapeDataString(Path.GetFileName(url.AbsolutePath)); } catch { name = null; }
             }
             string validator = ResponseValidator(resp) ?? "";
-            return new Probe(url, total, ranges, validator.Length == 0 ? null : validator, FileNames.Sanitize(name));
+            return new Probe(url, total, ranges, validator.Length == 0 ? null : validator, FileNames.Sanitize(name), keepResponse ? resp : null);
+        }
+        finally
+        {
+            if (!keepResponse) resp.Dispose();
+        }
+    }
+
+    private async Task<Probe> ProbeWithoutRangeAsync(DownloadItem item, CancellationToken ct)
+    {
+        var (resp, url) = await SendAsync(item, new Uri(item.Request.Url), null, null, ct);
+        bool keepResponse = false;
+        try
+        {
+            if (resp.StatusCode != HttpStatusCode.OK)
+            {
+                ThrowForStatus(resp);
+                throw new InvalidOperationException();
+            }
+            long total = resp.Content.Headers.ContentLength ?? -1;
+            var cd = resp.Content.Headers.ContentDisposition;
+            string? name = (cd?.FileNameStar ?? cd?.FileName)?.Trim('"');
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                try { name = Uri.UnescapeDataString(Path.GetFileName(url.AbsolutePath)); } catch { name = null; }
+            }
+            string validator = ResponseValidator(resp) ?? "";
+            keepResponse = true;
+            return new Probe(url, total, false, validator.Length == 0 ? null : validator, FileNames.Sanitize(name), resp);
+        }
+        finally
+        {
+            if (!keepResponse) resp.Dispose();
         }
     }
 
@@ -341,6 +398,7 @@ public sealed class SegmentedDownloader
         public required string? Validator;
         public required List<Chunk> Chunks;
         public required SafeFileHandle Handle;
+        public HttpResponseMessage? InitialResponse;
         public readonly object StateLock = new();
         public ConcurrentQueue<int> Queue = new();
         public ConcurrentDictionary<int, int> Throttles = new();
@@ -348,6 +406,8 @@ public sealed class SegmentedDownloader
         public int Target;
         public Exception? Failure;
         private long _lastReduce;
+
+        public HttpResponseMessage? TakeInitialResponse() => Interlocked.Exchange(ref InitialResponse, null);
         private readonly object _reduceLock = new();
 
         public bool TryRetire()
@@ -487,7 +547,16 @@ public sealed class SegmentedDownloader
         }
         long pos = chunk.Start + chunk.Done;
         long? rangeEnd = c.UseRange && chunk.End >= 0 ? chunk.End : null;
-        var (resp, _) = await SendAsync(c.Item, c.Url, c.UseRange ? pos : null, rangeEnd, ct, c.UseRange ? c.Validator : null);
+        HttpResponseMessage resp;
+        if (!c.UseRange && c.TakeInitialResponse() is { } reused)
+        {
+            resp = reused;
+        }
+        else
+        {
+            var sent = await SendAsync(c.Item, c.Url, c.UseRange ? pos : null, rangeEnd, ct, c.UseRange ? c.Validator : null);
+            resp = sent.Item1;
+        }
         long? responseEnd = null;
         using (resp)
         {
@@ -579,15 +648,15 @@ public sealed class SegmentedDownloader
         for (int hop = 0; hop < 10; hop++)
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.TryAddWithoutValidation("Accept", "*/*");
             req.Headers.TryAddWithoutValidation("Accept-Encoding", "identity");
             req.Headers.TryAddWithoutValidation("User-Agent",
-                item.Request.UserAgent ?? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) MCDownloadManager/0.1");
+                item.Request.UserAgent ?? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
             if (!string.IsNullOrWhiteSpace(item.Request.Referer))
                 req.Headers.TryAddWithoutValidation("Referer", item.Request.Referer);
 
-            bool sameSite = string.Equals(url.Host, origin.Host, StringComparison.OrdinalIgnoreCase)
-                            && !(origin.Scheme == "https" && url.Scheme == "http");
-            if (sameSite && BuildCookie(item.Request, url) is { } cookie)
+            bool noDowngrade = !(origin.Scheme == "https" && url.Scheme == "http");
+            if (noDowngrade && BuildCookie(item.Request, url) is { } cookie)
                 req.Headers.TryAddWithoutValidation("Cookie", cookie);
             if (from.HasValue) req.Headers.Range = new RangeHeaderValue(from, to);
             if (from.HasValue && validator != null) req.Headers.TryAddWithoutValidation("If-Range", validator);

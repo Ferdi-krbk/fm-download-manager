@@ -34,6 +34,8 @@ export interface DownloadItemDto {
   scanResult?: string | null;
   etaSeconds?: number | null;
   isTotalEstimated?: boolean;
+  thumbnailUrl?: string | null;
+  thumbnailKind?: 'preview' | 'icon' | null;
   createdAt: string;
 }
 
@@ -95,6 +97,41 @@ export interface ToastMessage {
   id: string;
   kind: 'info' | 'success' | 'error';
   text: string;
+}
+
+export interface ConfirmVideoQualityDto {
+  height: number;
+  label: string;
+  formatId?: string | null;
+}
+
+export interface ConfirmAudioTrackDto {
+  trackId: string;
+  label: string;
+  lang: string;
+  formatId?: string | null;
+  isDefault?: boolean;
+}
+
+export interface ConfirmSubtitleTrackDto {
+  url: string;
+  lang: string;
+  label?: string | null;
+}
+
+export interface ConfirmDownloadRequestDto {
+  requestId: string;
+  url: string;
+  host: string;
+  fileName: string;
+  directory: string;
+  kind: DownloadKind;
+  audioOnly?: boolean;
+  writeSubtitles?: boolean;
+  subtitleLangs?: string;
+  videoQualities?: ConfirmVideoQualityDto[];
+  audioTracks?: ConfirmAudioTrackDto[];
+  subtitles?: ConfirmSubtitleTrackDto[];
 }
 
 export interface AccentPreset {

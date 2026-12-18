@@ -29,6 +29,60 @@
   let lastReportedUrl = null;
   let hideTimer = null;
   let updatePositionRaf = null;
+  const hookedSubtitles = new Map(); // url -> { url, lang, label }
+  const hookedAudioTracks = new Map(); // key -> { trackId, label, lang, isDefault }
+  const hookedQualities = new Map(); // height -> { height, label }
+
+  window.addEventListener('message', (ev) => {
+    try {
+      const d = ev?.data;
+      if (!d || d.__fmSubHook !== true) return;
+      let added = false;
+      if (Array.isArray(d.tracks)) {
+        for (const tr of d.tracks) {
+          if (!tr || typeof tr.url !== 'string' || !/^https?:/i.test(tr.url)) continue;
+          const prev = hookedSubtitles.get(tr.url);
+          const label = (tr.label || '').trim();
+          const lang = (tr.lang || '').trim();
+          if (!prev || (!prev.label && label)) {
+            hookedSubtitles.set(tr.url, { url: tr.url, lang, label });
+            added = true;
+          }
+        }
+      }
+      if (Array.isArray(d.audioTracks)) {
+        for (const a of d.audioTracks) {
+          if (!a || !a.label) continue;
+          const key = `${a.trackId || ''}|${a.label}`.toLowerCase();
+          if (!hookedAudioTracks.has(key)) {
+            hookedAudioTracks.set(key, {
+              trackId: a.trackId || a.lang || a.label,
+              label: a.label,
+              lang: a.lang || '',
+              formatId: a.formatId || undefined,
+              isDefault: !!a.isDefault,
+            });
+          }
+        }
+      }
+      if (Array.isArray(d.videoQualities)) {
+        for (const q of d.videoQualities) {
+          if (!q || !q.height) continue;
+          if (!hookedQualities.has(q.height)) {
+            hookedQualities.set(q.height, { height: q.height, label: q.label || `${q.height}p` });
+          }
+        }
+      }
+      if (added) {
+        try {
+          api.runtime.sendMessage({
+            type: 'pageSubtitles',
+            subtitles: Array.from(hookedSubtitles.values()),
+          }, () => { if (api.runtime.lastError) {} });
+        } catch {}
+      }
+    } catch {}
+  });
 
   // Host element & shadow root for 100% CSS isolation
   let hostEl = null;
@@ -508,6 +562,13 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
       }
     }
 
+    // 1.5. Dynamically intercepted player API / JSON / HLS caption tracks (page_hook.js)
+    if (hookedSubtitles.size > 0) {
+      hookedSubtitles.forEach((s) => {
+        if (s.url) addTrack(s.url, s.lang, s.label);
+      });
+    }
+
     // 2. Sniffed network subtitles from background.js
     try {
       const bgData = await new Promise((res) => {
@@ -544,15 +605,35 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
       });
     } catch {}
 
-    // 4. Script tags & player configurations
+    // 4. Script tags & player configurations (supports both extension-based URLs and obfuscated/hash caption tracks with labels)
     try {
       const scripts = document.querySelectorAll('script');
+      const trackObjRe = /\{[^{}]{0,400}?(?:["']?(?:file|src|url)["']?\s*:\s*["']([^"']+)["'][^{}]{0,300}?["']?(?:label|name|title|lang|language)["']?\s*:\s*["']([^"']+)["']|["']?(?:label|name|title|lang|language)["']?\s*:\s*["']([^"']+)["'][^{}]{0,300}?["']?(?:file|src|url)["']?\s*:\s*["']([^"']+)["'])[^{}]{0,250}?\}/gi;
+      const captionHintRe = /(?:captions|subtitles|subtitle|altyaz|vtt|srt|ass|ttml|turkish|english|french|spanish|portuguese|german|italian|russian|arabic|türkçe|ingilizce)/i;
+
       for (const s of scripts) {
         const rawText = s.textContent || '';
         if (!rawText) continue;
         const text = rawText.replace(/\\\//g, '/');
 
-        // Generic player subtitle configs
+        // 4a. Structured player track objects (JWPlayer, Video.js, Plyr, PlayerJS, etc.)
+        let tm;
+        trackObjRe.lastIndex = 0;
+        while ((tm = trackObjRe.exec(text)) !== null) {
+          const rawU = (tm[1] || tm[4] || '').trim();
+          const rawLabel = (tm[2] || tm[3] || '').trim();
+          if (!rawU || !rawLabel) continue;
+          if (!captionHintRe.test(tm[0])) continue;
+          if (/\.(?:mp4|m3u8|mpd|ts|jpg|jpeg|png|webp|gif|js|css)(?:$|[?#])/i.test(rawU)) continue;
+          let u = rawU;
+          if (u.startsWith('/') || u.startsWith('.')) {
+            try { u = new URL(u, location.href).href; } catch {}
+          }
+          if (!/^https?:/i.test(u)) continue;
+          addTrack(u, '', rawLabel);
+        }
+
+        // 4b. Generic player subtitle URLs with explicit extensions
         const subUrlMatches = text.match(/https?:\/\/[^\s"'<>]+\.(?:vtt|srt|ass|sub)(?:\?[^\s"'<>]*)?/gi) ||
                               text.match(/(?:\/|\.\.\/)[^\s"'<>]+\.(?:vtt|srt|ass|sub)(?:\?[^\s"'<>]*)?/gi);
         if (subUrlMatches) {
@@ -567,24 +648,27 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
       }
     } catch {}
 
-    // Deduplicate by pathname + language/vssId so YouTube /api/timedtext?lang=tr and ?lang=en are NEVER collapsed into one!
-    const seenUrls = new Set();
-    const list = [];
+    // Deduplicate by URL (preferring entries that carry a real language label over generic "Altyazı")
+    const byKey = new Map();
+    const isGenericSubLabel = (lbl) => !lbl || /^(altyaz[ıi]|subtitle|sub|track)$/i.test(lbl.trim());
     rawList.forEach(item => {
       let norm = item.url;
       try {
         const parsed = new URL(item.url);
-        const qLang = parsed.searchParams.get('tlang') || parsed.searchParams.get('lang') || item.code || '';
+        const qLang = parsed.searchParams.get('tlang') || parsed.searchParams.get('lang') || '';
         const qKind = parsed.searchParams.get('kind') || (item.isAuto ? 'asr' : '') || (item.isForced ? 'forced' : '');
-        norm = `${parsed.origin}${parsed.pathname}|${qLang}|${qKind}|${item.label || ''}`;
+        norm = `${parsed.origin}${parsed.pathname}|${qLang}|${qKind}`;
       } catch {
-        norm = `${item.url}|${item.code || ''}|${item.label || ''}`;
+        norm = item.url;
       }
-      if (!seenUrls.has(norm)) {
-        seenUrls.add(norm);
-        list.push(item);
+      const existing = byKey.get(norm);
+      if (!existing) {
+        byKey.set(norm, item);
+      } else if (isGenericSubLabel(existing.label) && !isGenericSubLabel(item.label)) {
+        byKey.set(norm, item);
       }
     });
+    const list = Array.from(byKey.values());
 
 
     if (list && list.length > 0) {
@@ -1066,7 +1150,8 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
     mainBtn.classList.add('fm-success');
     statusText.textContent = format === 'subtitles' ? 'Altyazı Alınıyor! ✓' : 'Gönderildi! ✓';
 
-    const mergedSubs = [...subsList, ...(media.subtitles || []), ...detectedSubs];
+    // Prefer richly-labeled tracks (page_hook / DOM) before raw network-sniffed entries
+    const mergedSubs = [...detectedSubs, ...subsList, ...(media.subtitles || [])];
     const finalSubList = [];
     const seenSubKeys = new Set();
     mergedSubs.forEach(s => {
@@ -1118,8 +1203,12 @@ button:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
         writeSubtitles: format === 'video',
         subtitleUrl: finalSubUrl,
         subtitles: finalSubList,
-        videoQualities: media.videoQualities || [],
-        audioTracks: media.audioTracks || []
+        videoQualities: (media.videoQualities && media.videoQualities.length > 0)
+          ? media.videoQualities
+          : Array.from(hookedQualities.values()).sort((a, b) => b.height - a.height),
+        audioTracks: (media.audioTracks && media.audioTracks.length > 0)
+          ? media.audioTracks
+          : Array.from(hookedAudioTracks.values()),
       }, (res) => {
         // Reset after 1.8 seconds
         setTimeout(() => {

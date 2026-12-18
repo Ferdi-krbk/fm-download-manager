@@ -24,7 +24,9 @@ public sealed class BridgeHub : IDisposable
     private readonly DownloadManager _manager;
     private readonly DesktopSettings _settings;
     private readonly int _bridgePort;
+    private readonly ThumbnailService _thumbnails;
     private readonly DispatcherTimer _tickTimer;
+    private int _thumbPushPending;
     private readonly double[] _speedHistory = new double[48];
     private long _cachedDiskFree;
     private string? _cachedDiskRoot;
@@ -35,7 +37,16 @@ public sealed class BridgeHub : IDisposable
     private int _lastStateFingerprint;
     private readonly object _saveLock = new();
     private CancellationTokenSource? _saveCts;
+    private CancellationTokenSource? _videoLimitCts;
     private bool _saveDirty;
+    private bool _uiReady;
+    private PendingConfirm? _pendingConfirm;
+
+    private sealed record PendingConfirm(
+        string RequestId,
+        DownloadRequest Request,
+        object Payload,
+        TaskCompletionSource<bool> Tcs);
 
     public BridgeHub(
         WebHostWindow window,
@@ -49,6 +60,7 @@ public sealed class BridgeHub : IDisposable
         _manager = manager;
         _settings = settings;
         _bridgePort = bridgePort;
+        _thumbnails = new ThumbnailService(ScheduleThumbnailPush);
 
         _lastStateFingerprint = ComputeStatusFingerprint();
         _hadActive = _manager.Items.Any(i => i.Status is DownloadStatus.Downloading or DownloadStatus.Queued);
@@ -80,9 +92,29 @@ public sealed class BridgeHub : IDisposable
         if (!_disposed) _window.Dispatcher.BeginInvoke(PushStateNow);
     }
 
-    private void OnItemCompleted(DownloadItem _)
+    private void OnItemCompleted(DownloadItem item)
     {
-        if (!_disposed) _window.Dispatcher.BeginInvoke(PushStateNow);
+        if (!_disposed)
+        {
+            _window.Dispatcher.BeginInvoke(() =>
+            {
+                if (_disposed) return;
+                PushStateNow();
+                var name = string.IsNullOrWhiteSpace(item.DisplayName) ? "Dosya" : item.DisplayName;
+                PushToast("success", IsTurkishUi() ? $"Tamamlandı: {name}" : $"Completed: {name}");
+            });
+        }
+    }
+
+    private void ScheduleThumbnailPush()
+    {
+        if (_disposed || Interlocked.Exchange(ref _thumbPushPending, 1) != 0) return;
+        _window.Dispatcher.BeginInvoke(async () =>
+        {
+            await Task.Delay(80);
+            Interlocked.Exchange(ref _thumbPushPending, 0);
+            if (!_disposed) PushStateNow();
+        });
     }
 
     private int ComputeStatusFingerprint()
@@ -97,10 +129,35 @@ public sealed class BridgeHub : IDisposable
             hc.Add(item.ScanResult);
             hc.Add(item.Error);
             hc.Add(item.FileName);
+            hc.Add(item.ThumbnailUrl);
             if (item.Status != DownloadStatus.Downloading)
                 hc.Add(item.DownloadedBytes);
         }
         return hc.ToHashCode();
+    }
+
+    public void CancelPendingConfirm()
+    {
+        var pending = Interlocked.Exchange(ref _pendingConfirm, null);
+        pending?.Tcs.TrySetResult(false);
+    }
+
+    public void SetWindowVisible(bool visible)
+    {
+        if (_disposed) return;
+        _window.Dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+            if (visible)
+            {
+                if (!_tickTimer.IsEnabled) _tickTimer.Start();
+                PushStateNow();
+            }
+            else
+            {
+                if (_tickTimer.IsEnabled) _tickTimer.Stop();
+            }
+        });
     }
 
     public void SetUpdateInfo(UpdateInfo? info)
@@ -109,11 +166,20 @@ public sealed class BridgeHub : IDisposable
         PushStateNow();
     }
 
+    private int _toastSeq;
+
+    private bool IsTurkishUi()
+    {
+        if (string.Equals(_settings.Language, "tr", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(_settings.Language, "en", StringComparison.OrdinalIgnoreCase)) return false;
+        return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("tr", StringComparison.OrdinalIgnoreCase);
+    }
+
     public void PushToast(string kind, string text)
     {
         PostEvent("toast", new
         {
-            id = $"t-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
+            id = $"t-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}-{Interlocked.Increment(ref _toastSeq)}",
             kind,
             text,
         });
@@ -140,7 +206,8 @@ public sealed class BridgeHub : IDisposable
 
             object? result = method switch
             {
-                "app:getState" => BuildStateSnapshot(),
+                "app:getState" => HandleGetState(),
+                "download:confirmResponse" => HandleConfirmResponse(p),
                 "window:drag" => Exec(() => _window.BeginNativeDrag()),
                 "window:minimize" => Exec(() => _ = _window.MinimizeAnimatedAsync()),
                 "window:maximize" => Exec(() => _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized),
@@ -175,6 +242,127 @@ public sealed class BridgeHub : IDisposable
         }
     }
 
+    public Task<bool> RequestConfirmDownloadAsync(DownloadRequest req)
+    {
+        if (_disposed) return Task.FromResult(false);
+
+        string requestId = Guid.NewGuid().ToString("N")[..10];
+        string host = Uri.TryCreate(req.Url, UriKind.Absolute, out var u) ? u.Host : "";
+        string fileName = ResolveConfirmFileName(req);
+        string dir = !string.IsNullOrWhiteSpace(req.Directory) ? req.Directory! : _settings.DownloadDirectory;
+        var kind = (req.Kind == DownloadKind.Video || VideoDownloader.IsVideoUrl(req.Url))
+            ? DownloadKind.Video
+            : req.Kind;
+
+        var payload = new
+        {
+            requestId,
+            url = req.Url ?? "",
+            host,
+            fileName,
+            directory = dir,
+            kind,
+            audioOnly = req.AudioOnly,
+            writeSubtitles = req.WriteSubtitles,
+            subtitleLangs = req.SubtitleLangs ?? "tr,en",
+            videoQualities = (req.VideoQualities ?? new List<VideoQualityInfo>()).Select(q => new
+            {
+                height = q.Height,
+                label = q.Label,
+                formatId = q.FormatId,
+            }).ToArray(),
+            audioTracks = (req.AudioTracks ?? new List<AudioTrackInfo>()).Select(a => new
+            {
+                trackId = a.TrackId,
+                label = a.Label,
+                lang = a.Lang,
+                formatId = a.FormatId,
+                isDefault = a.IsDefault,
+            }).ToArray(),
+            subtitles = (req.Subtitles ?? new List<SubtitleTrackInfo>()).Select(s => new
+            {
+                url = s.Url,
+                lang = s.Lang,
+                label = s.Label,
+            }).ToArray(),
+        };
+
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var prev = Interlocked.Exchange(ref _pendingConfirm, new PendingConfirm(requestId, req, payload, tcs));
+        prev?.Tcs.TrySetResult(false);
+
+        if (_uiReady)
+        {
+            PostEvent("download:confirm", payload);
+        }
+
+        return tcs.Task;
+    }
+
+    private object HandleGetState()
+    {
+        _uiReady = true;
+        var pending = _pendingConfirm;
+        if (pending != null)
+        {
+            _window.Dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed && _pendingConfirm?.RequestId == pending.RequestId)
+                    PostEvent("download:confirm", pending.Payload);
+            });
+        }
+        return BuildStateSnapshot();
+    }
+
+    private bool HandleConfirmResponse(JsonElement p)
+    {
+        var pending = _pendingConfirm;
+        if (pending == null || p.ValueKind != JsonValueKind.Object) return false;
+        var reqId = p.TryGetProperty("requestId", out var idEl) ? idEl.GetString() : null;
+        if (!string.Equals(reqId, pending.RequestId, StringComparison.Ordinal)) return false;
+
+        Interlocked.CompareExchange(ref _pendingConfirm, null, pending);
+
+        bool accepted = p.TryGetProperty("accepted", out var accEl) && accEl.ValueKind == JsonValueKind.True;
+        if (accepted)
+        {
+            if (p.TryGetProperty("fileName", out var fnEl) && fnEl.GetString() is { } fn && !string.IsNullOrWhiteSpace(fn))
+                pending.Request.FileName = fn.Trim();
+            if (p.TryGetProperty("directory", out var dirEl) && dirEl.GetString() is { } dir && !string.IsNullOrWhiteSpace(dir))
+                pending.Request.Directory = dir.Trim();
+            if (p.TryGetProperty("customFormat", out var cfEl) && cfEl.ValueKind == JsonValueKind.String)
+                pending.Request.CustomFormat = string.IsNullOrWhiteSpace(cfEl.GetString()) ? null : cfEl.GetString()!.Trim();
+            if (p.TryGetProperty("audioOnly", out var aoEl) && aoEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                pending.Request.AudioOnly = aoEl.GetBoolean();
+                if (pending.Request.AudioOnly) pending.Request.Container = "mp3";
+            }
+            if (p.TryGetProperty("writeSubtitles", out var wsEl) && wsEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                pending.Request.WriteSubtitles = wsEl.GetBoolean();
+            if (p.TryGetProperty("subtitleUrl", out var suEl) && suEl.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(suEl.GetString()))
+                pending.Request.SubtitleUrl = suEl.GetString()!.Trim();
+            if (p.TryGetProperty("subtitleLangs", out var slEl) && slEl.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(slEl.GetString()))
+                pending.Request.SubtitleLangs = slEl.GetString()!.Trim();
+        }
+        pending.Tcs.TrySetResult(accepted);
+        return true;
+    }
+
+    private static string ResolveConfirmFileName(DownloadRequest req)
+    {
+        if (!string.IsNullOrWhiteSpace(req.FileName)) return req.FileName.Trim();
+        if (Uri.TryCreate(req.Url, UriKind.Absolute, out var u))
+        {
+            var seg = Path.GetFileName(u.AbsolutePath);
+            if (!string.IsNullOrWhiteSpace(seg))
+            {
+                try { return Uri.UnescapeDataString(seg); } catch { return seg; }
+            }
+            return u.Host;
+        }
+        return "download";
+    }
+
     private object BuildStateSnapshot()
     {
         double totalSpeed = 0;
@@ -204,6 +392,8 @@ public sealed class BridgeHub : IDisposable
                 ? CategoryHelper.GetCategorySubfolder(item.Request, item.FileName)
                 : CategoryHelper.GetCategorySubfolder(item.FileName, null, DownloadKind.File);
 
+            var (thumbUrl, thumbKind) = _thumbnails.Resolve(item);
+
             items.Add(new
             {
                 id = item.Id,
@@ -226,6 +416,8 @@ public sealed class BridgeHub : IDisposable
                 scanResult = item.ScanResult,
                 etaSeconds = item.Eta?.TotalSeconds,
                 isTotalEstimated = item.IsTotalEstimated,
+                thumbnailUrl = thumbUrl,
+                thumbnailKind = thumbKind,
                 createdAt = item.CreatedAt.ToString("O"),
             });
         }
@@ -344,7 +536,7 @@ public sealed class BridgeHub : IDisposable
         if (added > 0)
         {
             PushStateNow();
-            PushToast("success", $"{added} download(s) started");
+            PushToast("success", IsTurkishUi() ? $"{added} indirme başlatıldı" : $"{added} download(s) started");
         }
         return added > 0;
     }
@@ -361,7 +553,7 @@ public sealed class BridgeHub : IDisposable
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            PushToast("info", "Clipboard does not contain a link");
+            PushToast("info", IsTurkishUi() ? "Panoda geçerli bir link yok" : "Clipboard does not contain a link");
             return false;
         }
 
@@ -382,11 +574,11 @@ public sealed class BridgeHub : IDisposable
         if (added > 0)
         {
             PushStateNow();
-            PushToast("success", $"{added} download(s) added from clipboard");
+            PushToast("success", IsTurkishUi() ? $"{added} indirme panodan eklendi" : $"{added} download(s) added from clipboard");
             return true;
         }
 
-        PushToast("info", "No valid http/https/magnet URL found in clipboard");
+        PushToast("info", IsTurkishUi() ? "Panoda geçerli http/https/magnet linki bulunamadı" : "No valid http/https/magnet URL found in clipboard");
         return false;
     }
 
@@ -426,9 +618,18 @@ public sealed class BridgeHub : IDisposable
     {
         var id = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
         var item = id != null ? _manager.Find(id) : null;
-        if (item != null && !string.IsNullOrEmpty(item.SavePath) && (File.Exists(item.SavePath) || Directory.Exists(item.SavePath)))
+        var target = item?.SavePath;
+        if (!string.IsNullOrEmpty(target) && (File.Exists(target) || Directory.Exists(target)))
         {
-            Process.Start(new ProcessStartInfo(item.SavePath) { UseShellExecute = true });
+            // Never run ShellExecute synchronously on the WPF/WebView2 UI thread (avoids 4-6s SmartScreen/COM freeze).
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    using var proc = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+                }
+                catch { }
+            });
             return true;
         }
         return false;
@@ -438,22 +639,61 @@ public sealed class BridgeHub : IDisposable
     {
         var id = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
         var item = id != null ? _manager.Find(id) : null;
-        if (item != null && !string.IsNullOrEmpty(item.SavePath))
+        var savePath = item?.SavePath;
+        var fallbackDir = !string.IsNullOrWhiteSpace(item?.Directory) ? item!.Directory : _manager.DefaultDownloadDirectory;
+
+        // Offload Explorer launch off the UI thread and use SHOpenFolderAndSelectItems when selecting a file
+        // so it opens instantly without spawning a heavy new explorer.exe process or freezing the desktop.
+        var t = new Thread(() =>
         {
-            if (File.Exists(item.SavePath))
+            try
             {
-                Process.Start("explorer.exe", $"/select,\"{item.SavePath}\"");
-                return true;
+                if (!string.IsNullOrEmpty(savePath) && File.Exists(savePath))
+                {
+                    if (!TryRevealInExplorer(savePath))
+                    {
+                        using var proc = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{savePath}\"") { UseShellExecute = false });
+                    }
+                    return;
+                }
+                string dir = (!string.IsNullOrEmpty(savePath) && Directory.Exists(savePath)) ? savePath : fallbackDir;
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    using var proc = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = false });
+                }
             }
-            if (Directory.Exists(item.SavePath))
-            {
-                Process.Start("explorer.exe", $"\"{item.SavePath}\"");
-                return true;
-            }
-        }
-        Process.Start("explorer.exe", $"\"{_manager.DefaultDownloadDirectory}\"");
+            catch { }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.IsBackground = true;
+        t.Start();
         return true;
     }
+
+    private static bool TryRevealInExplorer(string filePath)
+    {
+        IntPtr pidl = IntPtr.Zero;
+        try
+        {
+            int hr = SHParseDisplayName(filePath, IntPtr.Zero, out pidl, 0, out _);
+            if (hr != 0 || pidl == IntPtr.Zero) return false;
+            return SHOpenFolderAndSelectItems(pidl, 0, IntPtr.Zero, 0) == 0;
+        }
+        catch { return false; }
+        finally
+        {
+            if (pidl != IntPtr.Zero) CoTaskMemFree(pidl);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SHParseDisplayName(string name, IntPtr bindingContext, out IntPtr pidl, uint sfgaoIn, out uint psfgaoOut);
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern int SHOpenFolderAndSelectItems(IntPtr pidlFolder, uint cidl, IntPtr apidl, uint dwFlags);
+
+    [System.Runtime.InteropServices.DllImport("ole32.dll")]
+    private static extern void CoTaskMemFree(IntPtr pv);
 
     private bool HandleSpeedLimit(JsonElement p)
     {
@@ -461,7 +701,40 @@ public sealed class BridgeHub : IDisposable
         _settings.SpeedLimitKbps = kbps;
         _manager.SpeedLimiter.BytesPerSecond = (long)kbps * 1024;
         ScheduleSettingsSave();
+        ScheduleActiveVideoSpeedLimitApply();
         return true;
+    }
+
+    private void ScheduleActiveVideoSpeedLimitApply()
+    {
+        CancellationToken token;
+        lock (_saveLock)
+        {
+            _videoLimitCts?.Cancel();
+            _videoLimitCts?.Dispose();
+            _videoLimitCts = new CancellationTokenSource();
+            token = _videoLimitCts.Token;
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(750, token);
+                if (token.IsCancellationRequested || _disposed) return;
+                // yt-dlp only reads --limit-rate at process start; seamlessly pause & resume (-c)
+                // active video downloads so the new speed cap applies immediately without losing progress.
+                var activeVideos = _manager.Items
+                    .Where(i => i.Status == DownloadStatus.Downloading && i.Request?.Kind == DownloadKind.Video)
+                    .Select(i => i.Id)
+                    .ToList();
+                if (activeVideos.Count == 0) return;
+                foreach (var id in activeVideos) _manager.Pause(id);
+                await Task.Delay(180, token);
+                foreach (var id in activeVideos) _manager.Resume(id);
+            }
+            catch (OperationCanceledException) { }
+            catch { }
+        }, token);
     }
 
     private object HandleSettingsUpdate(JsonElement p)
@@ -696,6 +969,8 @@ public sealed class BridgeHub : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        var pending = Interlocked.Exchange(ref _pendingConfirm, null);
+        pending?.Tcs.TrySetResult(false);
         _tickTimer.Stop();
         _manager.Items.CollectionChanged -= OnItemsCollectionChanged;
         _manager.ItemCompleted -= OnItemCompleted;

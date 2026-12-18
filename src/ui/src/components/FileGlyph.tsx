@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   File,
   FileArchive,
@@ -8,12 +8,13 @@ import {
   Magnet,
   Music,
   Package,
+  Play,
 } from 'lucide-react';
 import { getFileVisual } from '../lib/format';
 import type { DownloadItemDto } from '../lib/types';
 
 interface Props {
-  item: Pick<DownloadItemDto, 'displayName' | 'kind'>;
+  item: Pick<DownloadItemDto, 'displayName' | 'kind' | 'thumbnailUrl' | 'thumbnailKind'>;
   size?: 'md' | 'lg';
 }
 
@@ -30,7 +31,75 @@ const TILE_GRADIENTS: Record<string, { top: string; bottom: string; glow: string
 };
 
 export const FileGlyph = memo(function FileGlyph({ item, size = 'md' }: Props) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [item.thumbnailUrl]);
+
   const visual = getFileVisual(item);
+  const thumbUrl = item.thumbnailUrl;
+  const thumbKind = item.thumbnailKind;
+
+  if (thumbUrl && !imgFailed) {
+    const isPreview = thumbKind === 'preview';
+    const isVideo = visual.kind === 'video' || item.kind === 'Video';
+    const boxClass = size === 'lg' ? 'w-12 h-12 rounded-[17px]' : 'w-11 h-11 rounded-[16px]';
+
+    if (isPreview) {
+      return (
+        <div
+          className={`${boxClass} shrink-0 relative overflow-hidden transition-transform duration-200 ease-out group-hover:scale-105`}
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            boxShadow: '0 4px 12px -4px rgba(0,0,0,0.28)',
+          }}
+        >
+          <img
+            src={thumbUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover block"
+          />
+          {isVideo && (
+            <span
+              className="absolute bottom-1 right-1 w-4 h-4 rounded-full flex items-center justify-center pointer-events-none"
+              style={{
+                background: 'rgba(12, 14, 22, 0.72)',
+                border: '1px solid rgba(255,255,255,0.28)',
+              }}
+            >
+              <Play size={8.5} fill="#FFFFFF" color="#FFFFFF" className="translate-x-[0.5px]" />
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className={`${boxClass} shrink-0 flex items-center justify-center relative overflow-hidden transition-transform duration-200 ease-out group-hover:scale-105`}
+        style={{
+          background: 'var(--surface-hover)',
+          border: '1px solid var(--border)',
+          boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.22)',
+        }}
+      >
+        <img
+          src={thumbUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          className={size === 'lg' ? 'w-8 h-8 object-contain drop-shadow-sm' : 'w-7 h-7 object-contain drop-shadow-sm'}
+        />
+      </div>
+    );
+  }
+
   const grad = TILE_GRADIENTS[visual.kind] ?? TILE_GRADIENTS.file;
   const dim = size === 'lg' ? 'w-12 h-12 rounded-full' : 'w-11 h-11 rounded-full';
   const iconSize = size === 'lg' ? 21 : 19;

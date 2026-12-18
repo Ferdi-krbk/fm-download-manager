@@ -208,6 +208,9 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
             Directory = targetDir,
             FileName = initialFileName,
             Status = DownloadStatus.Queued,
+            ThumbnailUrl = !string.IsNullOrWhiteSpace(request.ThumbnailUrl)
+                ? request.ThumbnailUrl
+                : TryExtractYouTubeThumbnail(request.Url),
         };
         lock (_gate)
         {
@@ -218,6 +221,16 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
         Save();
         Pump();
         return item;
+    }
+
+    private static string? TryExtractYouTubeThumbnail(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(
+            url,
+            @"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([a-zA-Z0-9_-]{11})",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? $"https://i.ytimg.com/vi/{m.Groups[1].Value}/mqdefault.jpg" : null;
     }
 
     public void ResumeAll()
@@ -304,17 +317,39 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
     {
         var item = Find(id);
         if (item == null) return false;
+        bool wasIncomplete = item.Status != DownloadStatus.Completed;
         if (item.Cts != null || item.Status == DownloadStatus.Downloading || item.Status == DownloadStatus.Queued)
             Cancel(id);
         lock (_gate) if (_manualScanCancellation.TryGetValue(id, out var pendingScan)) pendingScan.Cancel();
+
         if (deleteFile)
         {
+            bool deferred = false;
             lock (_gate)
             {
-                if (item.Cts != null) _deleteOnExit.Add(item.Id);
-                else DeleteFiles(item);
+                if (item.Cts != null || _runningWorkers.ContainsKey(item.Id))
+                {
+                    _deleteOnExit.Add(item.Id);
+                    deferred = true;
+                }
             }
+            if (!deferred) DeleteFiles(item);
         }
+        else if (wasIncomplete)
+        {
+            // Removing a paused, failed, or cancelled download must always clean up orphaned partial/temp files.
+            bool deferred = false;
+            lock (_gate)
+            {
+                if (item.Cts != null || _runningWorkers.ContainsKey(item.Id))
+                {
+                    _deleteOnExit.Add(item.Id);
+                    deferred = true;
+                }
+            }
+            if (!deferred) CleanupPartial(item);
+        }
+
         lock (_gate) _all.Remove(item);
         Post(() => Items.Remove(item));
         Save();
@@ -546,32 +581,133 @@ public sealed class DownloadManager : IDisposable, IAsyncDisposable
     {
         if (!string.IsNullOrEmpty(item.WorkDir))
         {
-            try { if (Directory.Exists(item.WorkDir)) Directory.Delete(item.WorkDir, recursive: true); } catch { }
+            TryDeleteDirectoryWithRetry(item.WorkDir, recursive: true);
         }
-        if (string.IsNullOrEmpty(item.SavePath)) return;
-        SegmentedDownloader.TryDelete(item.SavePath + ".mcdm-part");
-        SegmentedDownloader.TryDelete(item.SavePath + ".mcdm");
-        SegmentedDownloader.TryDelete(item.SavePath + ".mcdm.tmp");
+
+        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(item.SavePath)) candidates.Add(item.SavePath);
+        if (!string.IsNullOrWhiteSpace(item.Directory) && !string.IsNullOrWhiteSpace(item.FileName))
+        {
+            try { candidates.Add(Path.Combine(item.Directory, item.FileName)); } catch { }
+        }
+
+        foreach (var path in candidates)
+        {
+            TryDeleteFileWithRetry(path + ".mcdm-part");
+            TryDeleteFileWithRetry(path + ".mcdm");
+            TryDeleteFileWithRetry(path + ".mcdm.tmp");
+        }
     }
 
     private static void DeleteFiles(DownloadItem item)
     {
         CleanupPartial(item);
-        string root = Path.GetFullPath(item.Directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        foreach (string file in item.ContentFiles)
+
+        string? root = null;
+        if (!string.IsNullOrWhiteSpace(item.Directory))
         {
-            if (Path.GetFullPath(file).StartsWith(root, StringComparison.OrdinalIgnoreCase)) SegmentedDownloader.TryDelete(file);
+            try { root = Path.GetFullPath(item.Directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar; } catch { }
         }
-        SegmentedDownloader.TryDelete(item.SavePath);
-        // Never recursively delete a torrent directory: it may contain unrelated user files.
+
+        if (root != null)
+        {
+            foreach (string file in item.ContentFiles)
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(file) && Path.GetFullPath(file).StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                        TryDeleteFileWithRetry(file);
+                }
+                catch { }
+            }
+        }
+
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(item.SavePath)) targets.Add(item.SavePath);
+        if (!string.IsNullOrWhiteSpace(item.Directory) && !string.IsNullOrWhiteSpace(item.FileName))
+        {
+            try { targets.Add(Path.Combine(item.Directory, item.FileName)); } catch { }
+        }
+
+        foreach (var target in targets)
+        {
+            if (File.Exists(target))
+            {
+                TryDeleteFileWithRetry(target);
+            }
+            else if (Directory.Exists(target))
+            {
+                // Never recursively delete a torrent directory: it may contain unrelated user files.
+                try
+                {
+                    string fullTarget = Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar);
+                    string fullRoot = root?.TrimEnd(Path.DirectorySeparatorChar) ?? "";
+                    if (!fullTarget.Equals(fullRoot, StringComparison.OrdinalIgnoreCase))
+                        Directory.Delete(target, recursive: false);
+                }
+                catch { }
+            }
+        }
+    }
+
+    private static void TryDeleteFileWithRetry(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
         try
         {
-            if (Directory.Exists(item.SavePath) && !Path.GetFullPath(item.SavePath).TrimEnd(Path.DirectorySeparatorChar)
-                .Equals(root.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
-                Directory.Delete(item.SavePath, recursive: false);
+            if (!File.Exists(path)) return;
+            File.Delete(path);
+            return;
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Antivirus, Explorer preview, or a closing worker may hold the file briefly.
+            _ = Task.Run(async () =>
+            {
+                for (int attempt = 1; attempt <= 6; attempt++)
+                {
+                    await Task.Delay(attempt * 200);
+                    try
+                    {
+                        if (!File.Exists(path)) return;
+                        File.SetAttributes(path, FileAttributes.Normal);
+                        File.Delete(path);
+                        return;
+                    }
+                    catch { }
+                }
+            });
+        }
+        catch { }
+    }
+
+    private static void TryDeleteDirectoryWithRetry(string dirPath, bool recursive)
+    {
+        if (string.IsNullOrWhiteSpace(dirPath)) return;
+        try
+        {
+            if (!Directory.Exists(dirPath)) return;
+            Directory.Delete(dirPath, recursive);
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _ = Task.Run(async () =>
+            {
+                for (int attempt = 1; attempt <= 6; attempt++)
+                {
+                    await Task.Delay(attempt * 250);
+                    try
+                    {
+                        if (!Directory.Exists(dirPath)) return;
+                        Directory.Delete(dirPath, recursive);
+                        return;
+                    }
+                    catch { }
+                }
+            });
+        }
+        catch { }
     }
 
     // ───────────────────────── persistence ─────────────────────────

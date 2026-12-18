@@ -12,14 +12,14 @@
     <UseAppHost>true</UseAppHost>
     <ApplicationIcon>..\McDm.App\Resources\app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en;tr</SatelliteResourceLanguages>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.1.0</Version>
+    <AssemblyVersion>2.1.0.0</AssemblyVersion>
+    <FileVersion>2.1.0.0</FileVersion>
     <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
 
   <ItemGroup>
-    <AssemblyMetadata Include="StableBuild" Value="6" />
+    <AssemblyMetadata Include="StableBuild" Value="1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,6 +40,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\Tools\**\*" Condition="Exists('..\..\Tools')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="Tools\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\ui\dist\**\*" Condition="Exists('..\ui\dist')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\..\extension\**\*" Exclude="..\..\extension\token.json" Condition="Exists('..\..\extension')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="extension\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\..\docs\EKLENTI_KURULUMU.html" Condition="Exists('..\..\docs\EKLENTI_KURULUMU.html')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="EKLENTI_KURULUMU.html" />

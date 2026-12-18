@@ -21,8 +21,7 @@ public sealed class DesktopSettings
     public int SpeedLimitKbps { get; set; } = 0;
     public int MinCaptureSizeBytes { get; set; } = 0;
 
-    public string CapturedExtensions { get; set; } =
-        "zip,rar,7z,tar,gz,bz2,xz,iso,exe,msi,bin,dmg,pkg,apk,deb,rpm,appx,mp4,mkv,webm,mov,avi,flv,mp3,flac,wav,m4a,aac,ogg,pdf,epub,doc,docx,xls,xlsx,ppt,pptx,txt,csv,torrent";
+    public string CapturedExtensions { get; set; } = "*";
 
     public string PreferredVideoFormat { get; set; } = "mp4";
     public int MaxVideoResolution { get; set; } = 0;

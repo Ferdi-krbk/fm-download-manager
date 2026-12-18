@@ -29,7 +29,7 @@ interface Props {
   accentColor: string;
   onSelectFilter: (f: FilterView) => void;
   onSelectCategory: (c: CategoryFilter) => void;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin?: { x: number; y: number }) => void;
   onSelectAccent: (hex: string) => void;
   onOpenSettings: () => void;
   onOpenAdd: () => void;
@@ -154,7 +154,7 @@ export function FloatingDock({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-            className="absolute bottom-16 right-24 w-[256px] p-4 rounded-[24px] liquid-glass"
+            className="absolute bottom-16 right-28 z-50 w-[256px] p-4 rounded-[24px] liquid-glass"
           >
             <div className="flex items-center justify-between mb-3">
               <span className="text-[12px] font-semibold" style={{ color: 'var(--ink)' }}>
@@ -220,6 +220,7 @@ export function FloatingDock({
                       ? customHex.trim().toUpperCase()
                       : `#${customHex.trim().toUpperCase()}`;
                     onSelectAccent(hex);
+                    setColorOpen(false);
                   }
                 }}
                 className="h-8 px-3 rounded-full text-[11.5px] font-semibold cursor-pointer whitespace-nowrap"
@@ -284,17 +285,26 @@ export function FloatingDock({
             <motion.button
               key={tab.key}
               type="button"
-              whileHover={{ y: -4, scale: 1.07 }}
-              whileTap={{ scale: 0.92 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+              whileHover={{ y: -3, scale: 1.05 }}
+              whileTap={{ scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 460, damping: 24 }}
               onClick={tab.onClick}
-              className="relative h-9 px-3.5 rounded-full flex items-center gap-2 text-[12.5px] font-medium cursor-pointer whitespace-nowrap shrink-0 pill-glass-hover"
+              className="relative h-9 px-3.5 rounded-full flex items-center gap-2 text-[12.5px] font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{
                 color: isCurrent ? 'var(--ink)' : 'var(--ink-2)',
-                background: isCurrent ? 'var(--accent-soft)' : 'transparent',
-                boxShadow: isCurrent ? 'inset 0 0 0 1px var(--accent-ring)' : 'none',
               }}
             >
+              {isCurrent && (
+                <motion.span
+                  layoutId="dockActivePill"
+                  transition={{ type: 'spring', stiffness: 440, damping: 32, mass: 0.8 }}
+                  className="absolute inset-0 rounded-full pointer-events-none"
+                  style={{
+                    background: 'var(--accent-soft)',
+                    boxShadow: 'inset 0 0 0 1px var(--accent-ring), inset 0 1px 0 rgba(255,255,255,0.22)',
+                  }}
+                />
+              )}
               <span className="relative z-10 flex items-center gap-1.5">
                 {tab.dot ? (
                   <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'var(--accent)' }} />
@@ -335,7 +345,7 @@ export function FloatingDock({
           whileHover={{ y: -5, scale: 1.12 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 22 }}
-          onClick={onToggleTheme}
+          onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
           title={theme === 'light' ? copy.themeDark : copy.themeLight}
           className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 pill-glass-hover"
           style={{ color: 'var(--ink-2)' }}
@@ -408,7 +418,7 @@ export function FloatingDock({
           transition={{ type: 'spring', stiffness: 520, damping: 24 }}
           onClick={onPasteUrl}
           title={`${copy.pasteUrl} (Ctrl+V)`}
-          className="group/cta relative overflow-hidden h-9 px-4 rounded-full flex items-center gap-1.5 text-[12.5px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          className="group/cta relative overflow-hidden ml-1.5 h-9 px-4 rounded-full flex items-center gap-1.5 text-[12.5px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{
             background: 'var(--accent)',
             color: 'var(--on-accent)',

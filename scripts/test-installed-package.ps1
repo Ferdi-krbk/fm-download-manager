@@ -1,4 +1,7 @@
-param([Parameter(Mandatory)][string]$InstallerPath)
+param(
+    [Parameter(Mandatory)][string]$InstallerPath,
+    [string]$ExpectedVersion = '2.1.0'
+)
 $ErrorActionPreference = 'Stop'
 # Installation changes registry/shortcuts: run only on GitHub's disposable Windows runner.
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or !$env:RUNNER_TEMP) {
@@ -35,7 +38,7 @@ try {
             if (Test-Path -LiteralPath $tokenPath) {
                 $token = [IO.File]::ReadAllText($tokenPath).Trim()
                 $ping = Invoke-RestMethod 'http://127.0.0.1:48213/ping' -Headers @{ 'X-MCDM-Extension' = 'ci'; 'X-MCDM-Token' = $token } -TimeoutSec 2
-                if ($ping.version -eq '1.0.0' -and $ping.paired) { $ready = $true; break }
+                if ($ping.version -eq $ExpectedVersion -and $ping.paired) { $ready = $true; break }
             }
         } catch { }
         Start-Sleep -Milliseconds 500

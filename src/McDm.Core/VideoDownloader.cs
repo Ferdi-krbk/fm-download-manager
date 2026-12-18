@@ -65,7 +65,7 @@ public sealed class ToolPaths
     public async Task<string> DownloadYtDlpAsync(CancellationToken ct = default)
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("FMDownloadManager/1.0.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("FMDownloadManager/2.1.0");
         string metadata = await client.GetStringAsync("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest", ct).ConfigureAwait(false);
         using var release = System.Text.Json.JsonDocument.Parse(metadata);
         string tag = release.RootElement.GetProperty("tag_name").GetString()!;
@@ -79,7 +79,7 @@ public sealed class ToolPaths
     public async Task<string> DownloadQuickJsAsync(CancellationToken ct = default)
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("FMDownloadManager/1.0.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("FMDownloadManager/2.1.0");
         return await VerifiedToolDownload.SaveAsync(client,
             "https://github.com/quickjs-ng/quickjs/releases/download/v0.17.0/qjs-windows-x86_64.exe",
             "2aeabf0092c3262d6b2609824418f7dd7ed1f1df939f73b2b15645230cac0d77", UserQuickJsTarget, ct).ConfigureAwait(false);
@@ -165,6 +165,7 @@ public sealed class VideoDownloader
     public const string ProgressPrefix = "MCDM_PROGRESS";
     public const string FilePrefix = "MCDM_FILE";
     public const string TitlePrefix = "MCDM_TITLE";
+    public const string ThumbPrefix = "MCDM_THUMB";
 
     public VideoDownloader(Func<ToolLauncher?> ytDlp, Func<string?> ffmpeg, Func<VideoOptions> options)
     {
@@ -348,6 +349,7 @@ public sealed class VideoDownloader
         a.Add("download:" + ProgressPrefix + "|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|" +
               "%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.fragment_index)s|%(progress.fragment_count)s|%(progress.eta)s");
         a.Add("--print"); a.Add("before_dl:" + TitlePrefix + "|%(title)s");
+        a.Add("--print"); a.Add("before_dl:" + ThumbPrefix + "|%(thumbnail)s");
         a.Add("--print"); a.Add("after_move:" + FilePrefix + "|%(filepath)s");
         a.Add("--no-simulate");
         a.Add("--");                               // everything after this is a URL, never an option
@@ -607,7 +609,7 @@ public sealed class VideoDownloader
             item.Stage = IsTurkish ? "Altyazılar Kaydediliyor..." : "Saving Subtitles...";
             string baseName = Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(item.FileName) ? "subtitle" : item.FileName);
             string srtFile = Path.Combine(outDir, $"{baseName}.{cleanSubLang}.srt");
-            await File.WriteAllTextAsync(srtFile, srtContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), ct);
+            await File.WriteAllTextAsync(srtFile, srtContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), ct);
             CleanAndNormalizeSubtitleFile(srtFile);
             DownloadOrigin.MarkFile(srtFile);
 
@@ -630,7 +632,7 @@ public sealed class VideoDownloader
             try
             {
                 manualSrtPath = Path.Combine(item.WorkDir, "manual_sub.srt");
-                await File.WriteAllTextAsync(manualSrtPath, srtContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), ct);
+                await File.WriteAllTextAsync(manualSrtPath, srtContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), ct);
                 CleanAndNormalizeSubtitleFile(manualSrtPath);
             }
             catch { }
@@ -889,6 +891,16 @@ public sealed class VideoDownloader
                     {
                         item.FileName = FileNames.Sanitize(item.Request.FileName);
                     }
+                }
+            }
+            else if (line.StartsWith(ThumbPrefix + "|", StringComparison.Ordinal))
+            {
+                var thumb = line[(ThumbPrefix.Length + 1)..].Trim();
+                if (!string.IsNullOrEmpty(thumb) && thumb != "NA"
+                    && (thumb.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        || thumb.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+                {
+                    item.ThumbnailUrl = thumb;
                 }
             }
             else if (line.StartsWith(FilePrefix + "|", StringComparison.Ordinal))
@@ -1245,7 +1257,7 @@ public sealed class VideoDownloader
                 }
             }
             string finalText = string.Join("\r\n", cleanLines).Trim() + "\r\n";
-            File.WriteAllText(filePath, finalText, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            File.WriteAllText(filePath, finalText, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
         catch { }
     }

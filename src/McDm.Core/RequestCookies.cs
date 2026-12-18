@@ -76,7 +76,7 @@ public static class RequestCookies
             }
         }
         var client = new HttpClient(new HttpClientHandler { CookieContainer = jar, UseCookies = true }) { Timeout = timeout };
-        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", request.UserAgent ?? "FMDownloadManager/1.0.0");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", request.UserAgent ?? "FMDownloadManager/2.1.0");
         if (!string.IsNullOrEmpty(request.Referer)) client.DefaultRequestHeaders.TryAddWithoutValidation("Referer", request.Referer);
         return client;
     }

@@ -4,6 +4,7 @@ import { Clock, Download, FolderOpen, Palette, ShieldCheck, Sliders, X } from 'l
 import { ACCENT_PRESETS } from '../lib/types';
 import type { AnimationLevel, AntivirusStatusDto, SettingsDto } from '../lib/types';
 import type { CopyDict } from '../lib/i18n';
+import { GlassSelect } from './GlassSelect';
 
 interface Props {
   open: boolean;
@@ -78,7 +79,7 @@ export function SettingsModal({
           transition={{ duration: 0.16 }}
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(10, 10, 16, 0.42)' }}
+          style={{ background: 'rgba(10, 10, 16, 0.44)', backdropFilter: 'blur(8px)' }}
         >
           <motion.div
             role="dialog"
@@ -88,7 +89,7 @@ export function SettingsModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 8 }}
             transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-            className="w-full max-w-[600px] h-[530px] rounded-[28px] flex flex-col overflow-hidden liquid-glass"
+            className="w-full max-w-[600px] h-[530px] rounded-[32px] flex flex-col overflow-hidden liquid-glass"
           >
             {/* Header + Oval Segmented Tabs */}
             <div className="px-6 pt-5 pb-3.5 shrink-0 space-y-3.5" style={{ borderBottom: '1px solid var(--border)' }}>
@@ -115,13 +116,22 @@ export function SettingsModal({
                       key={t.id}
                       type="button"
                       onClick={() => setTab(t.id)}
-                      className="relative flex-1 h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap transition-all duration-150"
+                      className="relative flex-1 h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-medium cursor-pointer whitespace-nowrap transition-colors duration-150"
                       style={{
                         color: active ? 'var(--ink)' : 'var(--ink-2)',
-                        background: active ? 'var(--bg-elevated)' : 'transparent',
-                        boxShadow: active ? 'var(--shadow-card)' : 'none',
                       }}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="settingsActiveTab"
+                          transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.78 }}
+                          className="absolute inset-0 rounded-full pointer-events-none"
+                          style={{
+                            background: 'var(--bg-elevated)',
+                            boxShadow: 'var(--shadow-card), inset 0 1px 0 rgba(255,255,255,0.22)',
+                          }}
+                        />
+                      )}
                       <Icon size={13.5} className="relative z-10" style={{ color: active ? 'var(--accent)' : undefined }} />
                       <span className="relative z-10 truncate">{t.label}</span>
                     </button>
@@ -132,19 +142,19 @@ export function SettingsModal({
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-6">
+              <div key={tab} className="tab-enter">
               {tab === 'general' && (
                 <div className="space-y-4">
                   <FieldLabel label={copy.language}>
-                    <select
+                    <GlassSelect
                       value={draft.language}
-                      onChange={(e) => update('language', e.target.value as SettingsDto['language'], true)}
-                      className="w-full h-9 px-3.5 rounded-full text-[12.5px] outline-none"
-                      style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
-                    >
-                      <option value="auto">{copy.followWindows}</option>
-                      <option value="en">English</option>
-                      <option value="tr">Türkçe</option>
-                    </select>
+                      onChange={(v) => update('language', v as SettingsDto['language'], true)}
+                      options={[
+                        { value: 'auto', label: copy.followWindows },
+                        { value: 'en', label: 'English' },
+                        { value: 'tr', label: 'Türkçe' },
+                      ]}
+                    />
                   </FieldLabel>
 
                   <div className="space-y-2.5 pt-2">
@@ -196,31 +206,29 @@ export function SettingsModal({
                       <NumberInput value={draft.minCaptureSizeMb} min={0} max={10000} onChange={(v) => update('minCaptureSizeMb', v)} />
                     </FieldLabel>
                     <FieldLabel label={copy.videoFormat}>
-                      <select
+                      <GlassSelect
                         value={draft.preferredVideoFormat}
-                        onChange={(e) => update('preferredVideoFormat', e.target.value)}
-                        className="w-full h-9 px-3.5 rounded-full text-[12.5px] outline-none"
-                        style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
-                      >
-                        <option value="mp4">mp4</option>
-                        <option value="mkv">mkv</option>
-                        <option value="webm">webm</option>
-                      </select>
+                        onChange={(v) => update('preferredVideoFormat', v)}
+                        options={[
+                          { value: 'mp4', label: 'MP4' },
+                          { value: 'mkv', label: 'MKV' },
+                          { value: 'webm', label: 'WebM' },
+                        ]}
+                      />
                     </FieldLabel>
                     <FieldLabel label={copy.videoResolution}>
-                      <select
-                        value={draft.maxVideoResolution}
-                        onChange={(e) => update('maxVideoResolution', Number(e.target.value))}
-                        className="w-full h-9 px-3.5 rounded-full text-[12.5px] outline-none"
-                        style={{ background: 'var(--surface-tint)', border: '1px solid var(--border)', color: 'var(--ink)' }}
-                      >
-                        <option value={0}>{copy.bestAvailable}</option>
-                        <option value={2160}>2160p (4K)</option>
-                        <option value={1440}>1440p (2K)</option>
-                        <option value={1080}>1080p (FHD)</option>
-                        <option value={720}>720p (HD)</option>
-                        <option value={480}>480p (SD)</option>
-                      </select>
+                      <GlassSelect
+                        value={String(draft.maxVideoResolution)}
+                        onChange={(v) => update('maxVideoResolution', Number(v))}
+                        options={[
+                          { value: '0', label: copy.bestAvailable },
+                          { value: '2160', label: '2160p (4K)' },
+                          { value: '1440', label: '1440p (2K)' },
+                          { value: '1080', label: '1080p (FHD)' },
+                          { value: '720', label: '720p (HD)' },
+                          { value: '480', label: '480p (SD)' },
+                        ]}
+                      />
                     </FieldLabel>
                   </div>
 
@@ -424,6 +432,7 @@ export function SettingsModal({
                   <ToggleRow label={copy.schedulerAutoPause} checked={draft.schedulerAutoPause} onChange={(v) => update('schedulerAutoPause', v)} />
                 </div>
               )}
+              </div>
             </div>
 
             {/* Footer */}

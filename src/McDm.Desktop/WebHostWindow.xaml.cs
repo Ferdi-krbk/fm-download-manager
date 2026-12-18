@@ -13,6 +13,7 @@ public partial class WebHostWindow : Window
 {
     private const uint WM_NCLBUTTONDOWN = 0x00A1;
     private const int HTCAPTION = 2;
+    private const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private const int DWMWCP_ROUND = 2;
@@ -26,15 +27,44 @@ public partial class WebHostWindow : Window
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, nint dwMinimumWorkingSetSize, nint dwMaximumWorkingSetSize);
+
+    private const int SW_RESTORE = 9;
+
     private readonly DownloadManager _manager;
     private readonly DesktopSettings _settings;
     private readonly int _bridgePort;
     private readonly Action? _onUnloadedToTray;
     private BridgeHub? _hub;
     private UpdateInfo? _pendingUpdate;
+    private (DownloadRequest Req, TaskCompletionSource<bool> Tcs)? _queuedConfirm;
     private bool _allowClose;
     private bool _isHiding;
-    private bool _isMinimizing;
     private WindowState _prevWindowState = WindowState.Normal;
 
     public WebHostWindow(DownloadManager manager, DesktopSettings settings, int bridgePort, Action? onUnloadedToTray = null)
@@ -51,13 +81,21 @@ public partial class WebHostWindow : Window
         StateChanged += (_, _) =>
         {
             if (_prevWindowState == WindowState.Minimized && WindowState != WindowState.Minimized)
-                _hub?.EmitWindowTransition("enter");
+            {
+                ResumeWebViewFromLowMemory();
+                _hub?.SetWindowVisible(true);
+            }
             _prevWindowState = WindowState;
         };
 
         Loaded += async (_, _) => await InitializeWebViewAsync();
         Closed += (_, _) =>
         {
+            if (_queuedConfirm is { } q)
+            {
+                _queuedConfirm = null;
+                q.Tcs.TrySetResult(false);
+            }
             _hub?.Dispose();
             _hub = null;
             try { WebView.Dispose(); } catch { }
@@ -74,6 +112,10 @@ public partial class WebHostWindow : Window
 
         int dark = _settings.AppTheme == "dark" ? 1 : 0;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+
+        // Explicitly keep native hardware-accelerated Windows 11 DWM open/close/minimize transitions enabled
+        int disableTransitions = 0;
+        DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, ref disableTransitions, sizeof(int));
     }
 
     private void ApplyWebViewBackground(bool isDark)
@@ -97,12 +139,47 @@ public partial class WebHostWindow : Window
         });
     }
 
+    private void ResumeWebViewFromLowMemory()
+    {
+        try
+        {
+            var core = WebView?.CoreWebView2;
+            if (core != null)
+            {
+                core.Resume();
+                core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+            }
+        }
+        catch { }
+    }
+
+    private async Task SuspendWebViewToLowMemoryAsync()
+    {
+        try
+        {
+            var core = WebView?.CoreWebView2;
+            if (core != null)
+            {
+                core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+                await core.TrySuspendAsync();
+            }
+        }
+        catch { }
+        try
+        {
+            GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
+            SetProcessWorkingSetSize(GetCurrentProcess(), -1, -1);
+        }
+        catch { }
+    }
+
     public void ShowAnimated()
     {
+        ResumeWebViewFromLowMemory();
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        _hub?.SetWindowVisible(true);
         Activate();
-        _hub?.EmitWindowTransition("enter");
     }
 
     public async Task HideToTrayAnimatedAsync()
@@ -111,11 +188,13 @@ public partial class WebHostWindow : Window
         _isHiding = true;
         try
         {
-            _hub?.EmitWindowTransition("exit-tray");
-            await Task.Delay(150);
-            if (_allowClose) return;
-            _allowClose = true;
-            Close();
+            // Never leave a download confirmation gate locked when the user hides the window to tray
+            _hub?.CancelPendingConfirm();
+            Topmost = false;
+            // Pure native DWM transition (zero WS_EX_LAYERED shadow flicker, zero WebView2 jitter)
+            _hub?.SetWindowVisible(false);
+            Hide();
+            await SuspendWebViewToLowMemoryAsync();
             _onUnloadedToTray?.Invoke();
         }
         finally
@@ -124,20 +203,10 @@ public partial class WebHostWindow : Window
         }
     }
 
-    public async Task MinimizeAnimatedAsync()
+    public Task MinimizeAnimatedAsync()
     {
-        if (_isMinimizing) return;
-        _isMinimizing = true;
-        try
-        {
-            _hub?.EmitWindowTransition("exit-min");
-            await Task.Delay(160);
-            WindowState = WindowState.Minimized;
-        }
-        finally
-        {
-            _isMinimizing = false;
-        }
+        WindowState = WindowState.Minimized;
+        return Task.CompletedTask;
     }
 
     public void BeginNativeDrag()
@@ -146,6 +215,80 @@ public partial class WebHostWindow : Window
         if (hwnd == IntPtr.Zero) return;
         ReleaseCapture();
         SendMessage(hwnd, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
+    }
+
+    private void ForceBringToFront()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        if (WindowState == WindowState.Minimized)
+            ShowWindow(hwnd, SW_RESTORE);
+
+        var fg = GetForegroundWindow();
+        uint curThread = GetCurrentThreadId();
+        uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out _) : 0;
+
+        bool attached = false;
+        try
+        {
+            if (fgThread != 0 && fgThread != curThread)
+                attached = AttachThreadInput(curThread, fgThread, true);
+
+            Topmost = true;
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            Activate();
+        }
+        finally
+        {
+            if (attached)
+                AttachThreadInput(curThread, fgThread, false);
+        }
+    }
+
+    public Task<bool> RequestConfirmDownloadAsync(DownloadRequest req)
+    {
+        bool wasSuspended = WebView?.CoreWebView2?.IsSuspended == true;
+        ShowAnimated();
+        ForceBringToFront();
+
+        Task<bool> task;
+        if (_hub != null)
+        {
+            if (wasSuspended)
+            {
+                // Give Chromium renderer a brief moment to finish resuming before dispatching IPC modal
+                var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var hub = _hub;
+                _ = Dispatcher.InvokeAsync(async () =>
+                {
+                    await Task.Delay(60);
+                    try { tcs.TrySetResult(await hub.RequestConfirmDownloadAsync(req)); }
+                    catch { tcs.TrySetResult(false); }
+                });
+                task = tcs.Task;
+            }
+            else
+            {
+                task = _hub.RequestConfirmDownloadAsync(req);
+            }
+        }
+        else
+        {
+            if (_queuedConfirm is { } prev)
+                prev.Tcs.TrySetResult(false);
+
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _queuedConfirm = (req, tcs);
+            task = tcs.Task;
+        }
+
+        _ = task.ContinueWith(_ =>
+        {
+            Dispatcher.BeginInvoke(() => { Topmost = false; });
+        });
+        return task;
     }
 
     public void NotifyUpdate(UpdateInfo info)
@@ -177,8 +320,8 @@ public partial class WebHostWindow : Window
             ApplyWebViewBackground(_settings.AppTheme == "dark");
             var userDataDir = Path.Combine(AppPaths.DataDirectory, "WebView2");
             Directory.CreateDirectory(userDataDir);
-            var options = new CoreWebView2EnvironmentOptions(
-                "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion");
+            // Allow Chromium renderer backgrounding & occlusion throttling so hidden tray RAM drops dramatically
+            var options = new CoreWebView2EnvironmentOptions("--enable-features=CalculateNativeWinOcclusion");
             var env = await CoreWebView2Environment.CreateAsync(null, userDataDir, options);
             await WebView.EnsureCoreWebView2Async(env);
 
@@ -187,10 +330,22 @@ public partial class WebHostWindow : Window
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.IsBuiltInErrorPageEnabled = true;
+            core.SetVirtualHostNameToFolderMapping(
+                ThumbnailService.VirtualHost,
+                ThumbnailService.CacheDirectory,
+                CoreWebView2HostResourceAccessKind.Allow);
 
             _hub = new BridgeHub(this, WebView, _manager, _settings, _bridgePort);
             if (_pendingUpdate != null)
                 _hub.SetUpdateInfo(_pendingUpdate);
+            if (_queuedConfirm is { } queued)
+            {
+                _queuedConfirm = null;
+                _ = _hub.RequestConfirmDownloadAsync(queued.Req).ContinueWith(t =>
+                {
+                    queued.Tcs.TrySetResult(t.Status == TaskStatus.RanToCompletion && t.Result);
+                });
+            }
             core.WebMessageReceived += async (_, args) =>
             {
                 if (_hub != null)

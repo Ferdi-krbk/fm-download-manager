@@ -6,7 +6,7 @@
         Width="920" Height="600"
         MinWidth="680" MinHeight="440"
         WindowStartupLocation="CenterScreen"
-        WindowStyle="None"
+        WindowStyle="SingleBorderWindow"
         AllowsTransparency="False"
         ResizeMode="CanResize"
         Background="#F4F7FF"
@@ -16,7 +16,7 @@
         DragOver="Window_DragOver"
         Drop="Window_Drop">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" NonClientFrameEdges="None"/>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="1" UseAeroCaptionButtons="False" NonClientFrameEdges="None"/>
     </WindowChrome.WindowChrome>
     <Grid>
         <wv2:WebView2 x:Name="WebView"/>

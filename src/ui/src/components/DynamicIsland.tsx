@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { ChevronUp, Gauge, Pause, Play } from 'lucide-react';
 import type { CopyDict } from '../lib/i18n';
 import { formatSpeed } from '../lib/format';
+import { NumberOdometer } from './NumberOdometer';
+import { TextDecode } from './TextDecode';
 
 interface Props {
   copy: CopyDict;
@@ -346,26 +348,29 @@ export function DynamicIsland({
         className="tabular-nums text-[13px] font-semibold tracking-[-0.015em]"
         style={{ color: 'var(--island-ink)' }}
       >
-        {formatSpeed(totalSpeed)}
+        <NumberOdometer value={formatSpeed(totalSpeed)} />
       </span>
       <span
         className="text-[12px] font-medium"
         style={{ color: 'var(--island-ink-muted)' }}
       >
-        {activeCount} {copy.active.toLowerCase()}
+        <NumberOdometer value={String(activeCount)} /> {copy.active.toLowerCase()}
       </span>
     </>
   ) : (
     <>
       <span
-        className="w-2 h-2 rounded-full shrink-0"
-        style={{ background: limitMb > 0 ? 'var(--accent)' : '#10B981' }}
+        className="w-2 h-2 rounded-full shrink-0 soft-pulse"
+        style={{
+          background: limitMb > 0 ? 'var(--accent)' : '#10B981',
+          boxShadow: limitMb > 0 ? '0 0 8px var(--accent-ring)' : '0 0 8px rgba(16,185,129,0.55)',
+        }}
       />
       <span
         className="text-[13px] font-semibold tracking-[-0.015em]"
         style={{ color: 'var(--island-ink)' }}
       >
-        {isTr ? 'Hazır' : 'Ready'}
+        <TextDecode text={isTr ? 'Hazır' : 'Ready'} durationMs={240} />
       </span>
       {limitMb > 0 && (
         <span
@@ -391,11 +396,13 @@ export function DynamicIsland({
         }`}
         style={{
           willChange: 'transform, opacity',
-          transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease',
+          transition: 'transform 220ms cubic-bezier(0.34, 1.38, 0.64, 1), opacity 160ms ease',
           opacity: expanded ? 0 : 1,
-          transform: expanded ? 'scale(0.92)' : 'scale(1)',
+          transform: expanded ? 'scale(0.90)' : 'scale(1)',
           color: 'var(--island-ink)',
           background: 'var(--island-bg)',
+          backdropFilter: 'blur(28px) saturate(210%)',
+          WebkitBackdropFilter: 'blur(28px) saturate(210%)',
           border: '1px solid var(--island-border)',
           boxShadow: 'var(--island-shadow)',
         }}
@@ -425,6 +432,8 @@ export function DynamicIsland({
               willChange: 'transform, opacity',
               color: 'var(--island-ink)',
               background: 'var(--island-bg)',
+              backdropFilter: 'blur(30px) saturate(215%)',
+              WebkitBackdropFilter: 'blur(30px) saturate(215%)',
               border: '1px solid var(--island-border)',
               boxShadow: 'var(--shadow-glass)',
             }}

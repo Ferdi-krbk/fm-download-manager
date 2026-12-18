@@ -42,6 +42,7 @@ public sealed class DownloadRequest
     public List<AudioTrackInfo>? AudioTracks { get; set; }
     public string? SubtitleContent { get; set; }
     public string? AudioStreamUrl { get; set; }
+    public string? ThumbnailUrl { get; set; }
 }
 
 public sealed class VideoQualityInfo
@@ -104,6 +105,7 @@ public sealed class DownloadItem : ObservableBase
     private double _speed;
     private int _connections;
     private string? _stage;
+    private string? _thumbnailUrl;
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
     public DownloadRequest Request { get; set; } = new();
@@ -186,6 +188,7 @@ public sealed class DownloadItem : ObservableBase
         }
     }
     public string? Error { get => _error; set => Set(ref _error, value); }
+    public string? ThumbnailUrl { get => _thumbnailUrl; set => Set(ref _thumbnailUrl, value); }
 
     /// <summary>Free-form phase text for video downloads ("Merging…"); null for plain files.</summary>
     [JsonIgnore] public string? Stage { get => _stage; set => Set(ref _stage, value); }

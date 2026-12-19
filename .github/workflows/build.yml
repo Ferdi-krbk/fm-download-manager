@@ -53,6 +53,7 @@ jobs:
       with:
         name: FMDownloadManager-Setup
         path: dist/FMDownloadManager-Setup-*.exe
+        retention-days: 1
 
     - name: Write release checksums
       shell: pwsh

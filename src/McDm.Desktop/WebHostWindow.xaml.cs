@@ -313,16 +313,27 @@ public partial class WebHostWindow : Window
         base.OnClosing(e);
     }
 
+    private static Task<CoreWebView2Environment>? _sharedEnvTask;
+
+    public static Task<CoreWebView2Environment> GetSharedWebViewEnvironmentAsync()
+    {
+        if (_sharedEnvTask != null && !_sharedEnvTask.IsFaulted && !_sharedEnvTask.IsCanceled)
+            return _sharedEnvTask;
+
+        var userDataDir = Path.Combine(AppPaths.DataDirectory, "WebView2");
+        Directory.CreateDirectory(userDataDir);
+        // Allow Chromium renderer backgrounding & occlusion throttling so hidden tray RAM drops dramatically
+        var options = new CoreWebView2EnvironmentOptions("--enable-features=CalculateNativeWinOcclusion");
+        _sharedEnvTask = CoreWebView2Environment.CreateAsync(null, userDataDir, options);
+        return _sharedEnvTask;
+    }
+
     private async Task InitializeWebViewAsync()
     {
         try
         {
             ApplyWebViewBackground(_settings.AppTheme == "dark");
-            var userDataDir = Path.Combine(AppPaths.DataDirectory, "WebView2");
-            Directory.CreateDirectory(userDataDir);
-            // Allow Chromium renderer backgrounding & occlusion throttling so hidden tray RAM drops dramatically
-            var options = new CoreWebView2EnvironmentOptions("--enable-features=CalculateNativeWinOcclusion");
-            var env = await CoreWebView2Environment.CreateAsync(null, userDataDir, options);
+            var env = await GetSharedWebViewEnvironmentAsync();
             await WebView.EnsureCoreWebView2Async(env);
 
             var core = WebView.CoreWebView2;

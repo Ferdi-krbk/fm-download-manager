@@ -24,6 +24,7 @@ public partial class App : System.Windows.Application
     private BridgeServer? _bridge;
     private DesktopSettings? _settings;
     private WebHostWindow? _window;
+    private ConfirmHostWindow? _confirmWindow;
     private int _bridgePort;
     private UpdateInfo? _latestUpdate;
     private DispatcherTimer? _trayTimer;
@@ -137,12 +138,11 @@ public partial class App : System.Windows.Application
                     return false;
                 try
                 {
-                    Task<bool> confirmTask = Task.FromResult(true);
+                    Task<bool> confirmTask = Task.FromResult(false);
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        EnsureWindowAndShow();
-                        if (_window != null)
-                            confirmTask = _window.RequestConfirmDownloadAsync(req);
+                        _confirmWindow ??= new ConfirmHostWindow(_settings);
+                        confirmTask = _confirmWindow.RequestConfirmAsync(req);
                     });
                     return await confirmTask;
                 }
@@ -163,6 +163,15 @@ public partial class App : System.Windows.Application
 
         if (!e.Args.Contains("--background"))
             EnsureWindowAndShow();
+
+        // Silently pre-warm the standalone Liquid Glass confirm popup in the background
+        // so browser download clicks appear instantly (<30ms) without cold-starting WebView2.
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (_quitting || _settings == null) return;
+            _confirmWindow ??= new ConfirmHostWindow(_settings);
+            _confirmWindow.PrewarmInBackground();
+        });
 
         _ = Task.Run(async () =>
         {
@@ -293,6 +302,7 @@ public partial class App : System.Windows.Application
         if (_manager != null) await _manager.DisposeAsync();
         _torrentEngine?.Dispose();
         if (_bridge != null) await _bridge.DisposeAsync();
+        _confirmWindow?.AllowClose();
         _window?.AllowClose();
         Shutdown();
     }

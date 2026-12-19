@@ -63,7 +63,98 @@ function applyAccentCssVars(hex: string, isDark: boolean) {
   root.style.setProperty('--on-accent', lum > 0.44 ? '#111116' : '#FFFFFF');
 }
 
+interface StandaloneConfirmPayload {
+  request: ConfirmDownloadRequestDto;
+  theme: 'dark' | 'light';
+  accentColor: string;
+  language: 'auto' | 'en' | 'tr';
+}
+
+function ConfirmPopupApp() {
+  const [payload, setPayload] = useState<StandaloneConfirmPayload | null>(null);
+  const seqRef = useRef(0);
+  const pendingRef = useRef(new Map<string, (res: unknown) => void>());
+
+  const callHost = useCallback((method: string, params?: unknown): Promise<unknown> => {
+    const wv = window.chrome?.webview;
+    if (!wv) return Promise.resolve(null);
+    const id = `c-${++seqRef.current}`;
+    return new Promise((resolve) => {
+      pendingRef.current.set(id, resolve);
+      wv.postMessage({ id, method, params });
+    });
+  }, []);
+
+  useEffect(() => {
+    const wv = window.chrome?.webview;
+    if (!wv) return;
+    const onMsg = (ev: MessageEvent) => {
+      const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (!msg) return;
+      if (msg.id && pendingRef.current.has(msg.id)) {
+        const resolve = pendingRef.current.get(msg.id)!;
+        pendingRef.current.delete(msg.id);
+        resolve(msg.result);
+        return;
+      }
+      if (msg.event === 'confirm:show' && msg.payload?.request) {
+        const data = msg.payload as StandaloneConfirmPayload;
+        const isDark = data.theme === 'dark';
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        applyAccentCssVars(data.accentColor || '#FF2E93', isDark);
+        setPayload(data);
+      } else if (msg.event === 'confirm:cancel') {
+        setPayload(null);
+      }
+    };
+    wv.addEventListener('message', onMsg);
+    callHost('confirm:ready');
+  }, [callHost]);
+
+  const rawLang = payload?.language;
+  const lang = resolveLang(rawLang === 'tr' || rawLang === 'en' ? rawLang : 'auto');
+  const copy = getCopy(lang);
+  const isTr = lang === 'tr';
+
+  return (
+    <ConfirmDownloadModal
+      standalone
+      request={payload?.request ?? null}
+      copy={copy}
+      isTr={isTr}
+      onDragWindow={() => {
+        void callHost('window:drag');
+      }}
+      onHeightChange={(height) => {
+        void callHost('window:resize', { height });
+      }}
+      onBrowseFolder={async (initial) => {
+        const res = (await callHost('dialog:browseFolder', { initial })) as { path?: string } | null;
+        return res?.path ?? null;
+      }}
+      onRespond={(res) => {
+        const reqId = payload?.request?.requestId;
+        setPayload(null);
+        if (reqId) {
+          void callHost('confirm:respond', { requestId: reqId, ...res });
+        }
+      }}
+    />
+  );
+}
+
+const IS_CONFIRM_POPUP =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('mode') === 'confirm';
+
 export function App() {
+  if (IS_CONFIRM_POPUP) {
+    return <ConfirmPopupApp />;
+  }
+  return <MainApp />;
+}
+
+function MainApp() {
   const [state, setState] = useState<AppStateDto | null>(null);
   const [filter, setFilter] = useState<FilterView>('all');
   const [category, setCategory] = useState<CategoryFilter>('all');

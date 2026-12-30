@@ -469,6 +469,31 @@ Son sahne metni.
 
             return Task.CompletedTask;
         });
+
+        await test("video: SanitizeFormatSelector quotes regex/string filters and bare format IDs for yt-dlp", () =>
+        {
+            const string rawMentalist = "bv*+group_closedual-Original_Audio/bv*+ba[format_id~=(?i)group_closedual-Original_Audio]/bv*+ba[language~=(?i)^en]/bv*+ba[format_id~=(?i)(?:^|[-_])en(?:$|[-_])]/bv*+ba[format_note~=(?i)Original Audio]/bv*+ba[format_id~=(?i)Original_Audio]/bv*+ba/b/bv*+ba/b/best";
+            string fixedMentalist = VideoDownloader.SanitizeFormatSelector(rawMentalist);
+            check(fixedMentalist.Contains("ba[format_id~='(?i)group_closedual-Original_Audio']"), "regex format_id must be single-quoted: " + fixedMentalist);
+            check(fixedMentalist.Contains("ba[format_id~='(?i)(?:^|[-_])en(?:$|[-_])']"), "nested bracket regex must stay intact and single-quoted: " + fixedMentalist);
+            check(fixedMentalist.Contains("ba[format_note~='(?i)Original Audio']"), "space-containing format_note must be single-quoted: " + fixedMentalist);
+            check(!fixedMentalist.EndsWith("/bv*+ba/b/bv*+ba/b/best"), "duplicate fallback branches must be deduplicated: " + fixedMentalist);
+
+            const string rawX = "bv*+audio-32000-Audio/bv*+ba[format_id~=(?i)audio-32000-Audio]/bv*+ba[format_note~=(?i)Audio]/bv*+ba[format_id~=(?i)Audio]/bv*+ba/b/bv*+ba/b/best";
+            string fixedX = VideoDownloader.SanitizeFormatSelector(rawX);
+            check(fixedX.Contains("ba[format_id~='(?i)audio-32000-Audio']"), "hyphenated format_id regex must be single-quoted: " + fixedX);
+
+            const string rawParen = "bv*[height<=1080]+group_c-Türkçe_(Dublaj)/b";
+            string fixedParen = VideoDownloader.SanitizeFormatSelector(rawParen);
+            check(fixedParen.Contains("bv*[height<=1080]+*[format_id='group_c-Türkçe_(Dublaj)']"), "bare format ID with parentheses must be wrapped: " + fixedParen);
+
+            check(FileNames.IsGenericVideoName("X"), "'X' tab title must be treated as generic video name");
+            check(FileNames.IsGenericVideoName("X.mp4"), "'X.mp4' must be treated as generic video name");
+            check(FileNames.IsGenericVideoName("Home / X"), "'Home / X' must be treated as generic video name");
+            check(!FileNames.IsGenericVideoName("The Mentalist 2. Sezon 9. Bölüm.mp4"), "real episode title must not be generic");
+
+            return Task.CompletedTask;
+        });
     }
 
 }

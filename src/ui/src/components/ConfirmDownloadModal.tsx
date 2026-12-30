@@ -72,8 +72,14 @@ export function ConfirmDownloadModal({
         const lbl = q.label || (q.height > 0 ? `${q.height}p` : '');
         if (!lbl || seen.has(lbl)) continue;
         seen.add(lbl);
-        const fmt = q.formatId
-          ? `${q.formatId}+ba/${q.formatId}/bv*[height<=${q.height}]+ba/b[height<=${q.height}]/best`
+        const safeFmtId = q.formatId ? q.formatId.replace(/'/g, '') : '';
+        const vIdSel = safeFmtId
+          ? /^[A-Za-z0-9_.-]+$/.test(safeFmtId)
+            ? safeFmtId
+            : `bv*[format_id='${safeFmtId}']`
+          : '';
+        const fmt = vIdSel
+          ? `${vIdSel}+ba/${vIdSel}/bv*[height<=${q.height}]+ba/b[height<=${q.height}]/best`
           : q.height > 0
             ? `bv*[height<=${q.height}]+ba/b[height<=${q.height}]/best`
             : '';
@@ -150,40 +156,42 @@ export function ConfirmDownloadModal({
       const vSel = maxH ? `bv*[height<=${maxH}]` : 'bv*';
       const bSel = maxH ? `b[height<=${maxH}]` : 'b';
 
-      const audioTrack = selectedAudioId
+      const hasMultipleAudio = (request.audioTracks?.length ?? 0) > 1;
+      const audioTrack = hasMultipleAudio && selectedAudioId
         ? (request.audioTracks ?? []).find((a) => (a.formatId || a.trackId) === selectedAudioId)
         : undefined;
 
-      const escapeYtRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+      const escapeYtRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, '.');
+      const safeExact = (s: string) => s.replace(/'/g, '');
       const audioCandidates: string[] = [];
       if (audioTrack) {
-        // 1. Exact format_id (works globally for YouTube itag, DASH, and HLS GROUP-ID-NAME)
+        // 1. Exact format_id (properly single-quoted for yt-dlp filter parser)
         if (audioTrack.formatId) {
-          audioCandidates.push(audioTrack.formatId);
-          audioCandidates.push(`ba[format_id~=(?i)${escapeYtRegex(audioTrack.formatId)}]`);
+          audioCandidates.push(`ba[format_id='${safeExact(audioTrack.formatId)}']`);
+          audioCandidates.push(`ba[format_id~='(?i)${escapeYtRegex(audioTrack.formatId)}']`);
         }
         // 2. Global ISO language code matching (works for any language: en, tr, ja, ko, es, fr, de, ru, ar...)
         const langCode = (audioTrack.lang || '').trim().toLowerCase().split(/[-_]/)[0];
         if (langCode && /^[a-z]{2,3}$/.test(langCode)) {
-          audioCandidates.push(`ba[language~=(?i)^${langCode}]`);
-          audioCandidates.push(`ba[format_id~=(?i)(?:^|[-_])${langCode}(?:$|[-_])]`);
+          audioCandidates.push(`ba[language~='(?i)^${langCode}']`);
+          audioCandidates.push(`ba[format_id~='(?i)(?:^|[-_])${langCode}(?:$|[-_])']`);
         }
         // 3. Global trackId / raw HLS NAME matching against format_note & format_id
         const rawName = (audioTrack.trackId || '').trim();
         if (rawName && rawName.length >= 2 && rawName.toLowerCase() !== langCode) {
           const esc = escapeYtRegex(rawName);
           const escUnderscore = escapeYtRegex(rawName.replace(/\s+/g, '_'));
-          audioCandidates.push(`ba[format_note~=(?i)${esc}]`);
-          audioCandidates.push(`ba[format_id~=(?i)${escUnderscore}]`);
+          audioCandidates.push(`ba[format_note~='(?i)${esc}']`);
+          audioCandidates.push(`ba[format_id~='(?i)${escUnderscore}']`);
         }
       }
 
       if (audioCandidates.length > 0) {
         const parts = audioCandidates.map((a) => `${vSel}+${a}`);
         parts.push(`${vSel}+ba`, bSel, 'bv*+ba', 'b', 'best');
-        customFormat = parts.join('/');
+        customFormat = Array.from(new Set(parts)).join('/');
       } else if (maxH) {
-        customFormat = `${vSel}+ba/${bSel}/bv*+ba/b/best`;
+        customFormat = Array.from(new Set([`${vSel}+ba`, bSel, 'bv*+ba', 'b', 'best'])).join('/');
       }
     }
 
@@ -471,6 +479,7 @@ export function ConfirmDownloadModal({
               type="text"
               value={fileName}
               onChange={(e) => setFileName(e.target.value)}
+              placeholder={isVideo ? (isTr ? 'Otomatik (video başlığı)' : 'Automatic (video title)') : ''}
               autoFocus
               className="w-full h-9 px-3.5 rounded-full text-[12.5px] font-medium outline-none"
               style={{
@@ -777,6 +786,7 @@ export function ConfirmDownloadModal({
                   autoFocus={!isVideo}
                   value={fileName}
                   onChange={(e) => setFileName(e.target.value)}
+                  placeholder={isVideo ? (isTr ? 'Otomatik (video başlığı)' : 'Automatic (video title)') : ''}
                   className="w-full h-9 px-3.5 rounded-full text-[12.5px] font-medium outline-none focus:ring-2"
                   style={{
                     background: 'var(--surface-tint)',

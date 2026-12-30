@@ -350,17 +350,23 @@ public sealed class BridgeHub : IDisposable
 
     private static string ResolveConfirmFileName(DownloadRequest req)
     {
-        if (!string.IsNullOrWhiteSpace(req.FileName)) return req.FileName.Trim();
+        bool isVid = req.Kind == DownloadKind.Video || VideoDownloader.IsVideoUrl(req.Url);
+        if (!string.IsNullOrWhiteSpace(req.FileName))
+        {
+            var trimmed = req.FileName.Trim();
+            if (!(isVid && FileNames.IsGenericVideoName(trimmed)))
+                return trimmed;
+        }
         if (Uri.TryCreate(req.Url, UriKind.Absolute, out var u))
         {
             var seg = Path.GetFileName(u.AbsolutePath);
-            if (!string.IsNullOrWhiteSpace(seg))
+            if (!string.IsNullOrWhiteSpace(seg) && !(isVid && (FileNames.IsGenericVideoName(seg) || long.TryParse(seg, out _))))
             {
                 try { return Uri.UnescapeDataString(seg); } catch { return seg; }
             }
-            return u.Host;
+            return isVid ? "" : u.Host;
         }
-        return "download";
+        return isVid ? "" : "download";
     }
 
     private object BuildStateSnapshot()

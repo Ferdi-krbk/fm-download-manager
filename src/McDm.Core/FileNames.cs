@@ -40,7 +40,7 @@ public static class FileNames
         }
     }
 
-    /// <summary>Checks if a file name or slug is generic (e.g. master, index, playlist, video, iframe) and unsuitable as a persistent movie name.</summary>
+    /// <summary>Checks if a file name or slug is generic (e.g. master, index, playlist, video, iframe, or bare site names like X) and unsuitable as a persistent movie name.</summary>
     public static bool IsGenericVideoName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return true;
@@ -48,6 +48,9 @@ public static class FileNames
         return System.Text.RegularExpressions.Regex.IsMatch(clean,
             @"^(?:master|index|playlist|manifest|stream|video|audio|media|iframe|player|chunk|output|blob|embed)(?:[_-]?\d+)?$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            || System.Text.RegularExpressions.Regex.IsMatch(clean,
+                @"^(?:x|twitter|home\s*[/_\-|]\s*x|post\s*[/_\-|]\s*x|youtube|instagram|tiktok|facebook|reddit|twitch)$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase)
             || clean.Equals("watch", StringComparison.OrdinalIgnoreCase)
             || clean.Equals("shorts", StringComparison.OrdinalIgnoreCase)
             || clean.Equals("Video İndirmesi", StringComparison.OrdinalIgnoreCase)

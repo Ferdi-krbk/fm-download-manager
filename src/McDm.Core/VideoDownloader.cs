@@ -199,7 +199,146 @@ public sealed class VideoDownloader
     // ───────────────────────── argument construction ─────────────────────────
 
     public static string FormatSelector(VideoOptions o) =>
-        !string.IsNullOrWhiteSpace(o.CustomFormat) ? o.CustomFormat : "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b[ext=mp4]/b/best";
+        !string.IsNullOrWhiteSpace(o.CustomFormat) ? SanitizeFormatSelector(o.CustomFormat) : "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b[ext=mp4]/b/best";
+
+    /// <summary>
+    /// Ensures all string/regex filter values inside [...] are properly single-quoted for yt-dlp
+    /// (preventing SyntaxError on '(?i)', hyphens, spaces, or nested regex classes) and wraps unsafe bare format IDs.
+    /// </summary>
+    public static string SanitizeFormatSelector(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b[ext=mp4]/b/best";
+
+        // 1. Quote unquoted string/regex values inside [...] blocks (tracking nested brackets like [-_])
+        var sb = new StringBuilder(raw.Length + 32);
+        char quote = '\0';
+        for (int i = 0; i < raw.Length; i++)
+        {
+            char ch = raw[i];
+            if (quote != '\0')
+            {
+                sb.Append(ch);
+                if (ch == '\\' && i + 1 < raw.Length) { sb.Append(raw[++i]); continue; }
+                if (ch == quote) quote = '\0';
+                continue;
+            }
+            if (ch is '\'' or '"')
+            {
+                quote = ch;
+                sb.Append(ch);
+                continue;
+            }
+            if (ch == '[')
+            {
+                int depth = 1;
+                char innerQuote = '\0';
+                int j = i + 1;
+                for (; j < raw.Length && depth > 0; j++)
+                {
+                    char ic = raw[j];
+                    if (ic == '\\' && j + 1 < raw.Length) { j++; continue; }
+                    if (innerQuote != '\0')
+                    {
+                        if (ic == innerQuote) innerQuote = '\0';
+                        continue;
+                    }
+                    if (ic is '\'' or '"') { innerQuote = ic; continue; }
+                    if (ic == '[') depth++;
+                    else if (ic == ']') depth--;
+                }
+                if (depth == 0)
+                {
+                    int closeIdx = j - 1;
+                    string inner = raw[(i + 1)..closeIdx];
+                    sb.Append('[').Append(QuoteFilterExpression(inner)).Append(']');
+                    i = closeIdx;
+                    continue;
+                }
+            }
+            sb.Append(ch);
+        }
+
+        // 2. Wrap unsafe bare format IDs (e.g. containing parentheses or spaces) and deduplicate '/' branches
+        var branches = SplitTopLevel(sb.ToString(), '/');
+        var cleanBranches = new List<string>(branches.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var branch in branches)
+        {
+            var trimmedBranch = branch.Trim();
+            if (trimmedBranch.Length == 0) continue;
+            var parts = SplitTopLevel(trimmedBranch, '+');
+            for (int p = 0; p < parts.Count; p++)
+            {
+                string tok = parts[p].Trim();
+                if (tok.Length > 0 && !tok.Contains('[') &&
+                    !Regex.IsMatch(tok, @"^(?:best|worst|b|w|bv\*?|ba\*?|bestvideo\*?|bestaudio\*?|all|\*|[A-Za-z0-9_.-]+)$", RegexOptions.IgnoreCase))
+                {
+                    parts[p] = $"*[format_id='{tok.Replace("'", "")}']";
+                }
+                else
+                {
+                    parts[p] = tok;
+                }
+            }
+            string rebuilt = string.Join("+", parts);
+            if (seen.Add(rebuilt)) cleanBranches.Add(rebuilt);
+        }
+
+        return cleanBranches.Count > 0
+            ? string.Join("/", cleanBranches)
+            : "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b[ext=mp4]/b/best";
+    }
+
+    private static string QuoteFilterExpression(string inner)
+    {
+        var m = Regex.Match(inner, @"^(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*)(~=|[*^$!]=|==|=|[<>]=?)(\s*\??\s*)(.+?)(\s*)$", RegexOptions.Singleline);
+        if (!m.Success) return inner;
+
+        string field = m.Groups[1].Value;
+        string op = m.Groups[2].Value == "==" ? "=" : m.Groups[2].Value;
+        string optMod = m.Groups[3].Value;
+        string val = m.Groups[4].Value;
+        string trail = m.Groups[5].Value;
+
+        if (op is "<" or "<=" or ">" or ">=") return inner;
+        bool alreadyQuoted = val.Length >= 2 && ((val[0] == '\'' && val[^1] == '\'') || (val[0] == '"' && val[^1] == '"'));
+        if (alreadyQuoted) return $"{field}{op}{optMod}{val}{trail}";
+
+        bool needsQuotes = op is "~=" or "*=" or "^=" or "$=" || !Regex.IsMatch(val, @"^[A-Za-z0-9_.]+$");
+        if (!needsQuotes) return $"{field}{op}{optMod}{val}{trail}";
+
+        string safeVal = op == "~=" ? val.Replace("'", ".") : val.Replace("'", "");
+        return $"{field}{op}{optMod}'{safeVal}'{trail}";
+    }
+
+    private static List<string> SplitTopLevel(string input, char delimiter)
+    {
+        var result = new List<string>();
+        int start = 0;
+        int depth = 0;
+        char quote = '\0';
+        for (int i = 0; i < input.Length; i++)
+        {
+            char c = input[i];
+            if (c == '\\' && i + 1 < input.Length) { i++; continue; }
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+                continue;
+            }
+            if (c is '\'' or '"') { quote = c; continue; }
+            if (c == '[') depth++;
+            else if (c == ']' && depth > 0) depth--;
+            else if (c == delimiter && depth == 0)
+            {
+                result.Add(input[start..i]);
+                start = i + 1;
+            }
+        }
+        result.Add(input[start..]);
+        return result;
+    }
 
     public static string FormatSort(VideoOptions o)
     {
@@ -667,22 +806,40 @@ public sealed class VideoDownloader
             string? firstAttemptCookies = isYt ? null : cookieFile;
             string? fallbackCookies = isYt ? cookieFile : null;
 
+            async Task RunWithCookieFallbackAsync()
+            {
+                try
+                {
+                    await ExecuteYtDlpOnceAsync(item, opt, outDir, firstAttemptCookies, tool, jsRuntime, ct);
+                }
+                catch (FatalDownloadException ex) when (fallbackCookies != firstAttemptCookies && !ct.IsCancellationRequested &&
+                       (ex.Message.Contains("reload", StringComparison.OrdinalIgnoreCase) ||
+                        ex.Message.Contains("cookie", StringComparison.OrdinalIgnoreCase) ||
+                        ex.Message.Contains("sign in", StringComparison.OrdinalIgnoreCase) ||
+                        ex.Message.Contains("age", StringComparison.OrdinalIgnoreCase) ||
+                        ex.Message.Contains("private", StringComparison.OrdinalIgnoreCase) ||
+                        ex.Message.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ||
+                        ex.Message.Contains("bot", StringComparison.OrdinalIgnoreCase) ||
+                        ex.Message.Contains("403", StringComparison.OrdinalIgnoreCase)))
+                {
+                    // Retry with alternate cookie mode (with cookies for age-restricted YouTube, or without cookies if cookies caused Video unavailable/reload)
+                    await ExecuteYtDlpOnceAsync(item, opt, outDir, fallbackCookies, tool, jsRuntime, ct);
+                }
+            }
+
             try
             {
-                await ExecuteYtDlpOnceAsync(item, opt, outDir, firstAttemptCookies, tool, jsRuntime, ct);
+                await RunWithCookieFallbackAsync();
             }
-            catch (FatalDownloadException ex) when (fallbackCookies != firstAttemptCookies && !ct.IsCancellationRequested &&
-                   (ex.Message.Contains("reload", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("cookie", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("sign in", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("age", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("private", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("bot", StringComparison.OrdinalIgnoreCase) ||
-                    ex.Message.Contains("403", StringComparison.OrdinalIgnoreCase)))
+            catch (FatalDownloadException ex) when (!string.IsNullOrWhiteSpace(opt.CustomFormat) && !ct.IsCancellationRequested &&
+                   (ex.Message.Contains("Invalid filter specification", StringComparison.OrdinalIgnoreCase) ||
+                    ex.Message.Contains("SyntaxError", StringComparison.OrdinalIgnoreCase) ||
+                    ex.Message.Contains("format is not available", StringComparison.OrdinalIgnoreCase) ||
+                    ex.Message.Contains("Failed to execute script", StringComparison.OrdinalIgnoreCase)))
             {
-                // Retry with alternate cookie mode (with cookies for age-restricted YouTube, or without cookies if cookies caused Video unavailable/reload)
-                await ExecuteYtDlpOnceAsync(item, opt, outDir, fallbackCookies, tool, jsRuntime, ct);
+                opt.CustomFormat = null;
+                item.Request.CustomFormat = null;
+                await RunWithCookieFallbackAsync();
             }
 
             // 2b. If the downloaded video is silent (video-only stream) and a separate audio stream URL was captured on the page, download & mux it
